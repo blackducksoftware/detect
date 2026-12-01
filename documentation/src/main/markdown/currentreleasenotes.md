@@ -26,7 +26,7 @@
 
 ### Resolved issues
 
-* 
+* (IDETECT-5404) Fixed an issue where the NPM Package Lock detector did not exclude `devOptional` packages when `detect.npm.dependency.types.excluded` was set to `DEV,OPTIONAL`.
 
 ### Dependency Updates
 
