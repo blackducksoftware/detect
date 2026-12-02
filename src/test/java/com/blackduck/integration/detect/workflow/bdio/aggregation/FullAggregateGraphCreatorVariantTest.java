@@ -1,0 +1,133 @@
+package com.blackduck.integration.detect.workflow.bdio.aggregation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+
+import com.blackduck.integration.bdio.graph.BasicDependencyGraph;
+import com.blackduck.integration.bdio.graph.DependencyGraph;
+import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
+import com.blackduck.integration.bdio.model.dependency.Dependency;
+import com.blackduck.integration.bdio.model.externalid.ExternalId;
+import com.blackduck.integration.bdio.model.externalid.ExternalIdFactory;
+import com.blackduck.integration.detect.workflow.codelocation.DetectCodeLocation;
+import com.blackduck.integration.util.NameVersion;
+
+class FullAggregateGraphCreatorVariantTest {
+    private final ExternalIdFactory externalIdFactory = new ExternalIdFactory();
+    private final File sourceDir = new File("build/tmp/aggregation-variant-test");
+
+    @Test
+    void sameComponentWithDifferentChildrenStaysSeparatePerCodeLocation() {
+        DetectCodeLocation a = codeLocation("a", "express", "5.2.1", "body-parser", "2.2.1");
+        DetectCodeLocation b = codeLocation("b", "express", "5.2.1", "body-parser", "2.2.2");
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        assertEquals(setOf("body-parser/2.2.1"), bodyParserVersionsBelow(aggregate, "a"));
+        assertEquals(setOf("body-parser/2.2.2"), bodyParserVersionsBelow(aggregate, "b"));
+
+        // Still the same component for the Hub: both express nodes carry the same component identifier, only the BDIO node id differs.
+        List<Dependency> expressNodes = nodesNamed(aggregate, "express");
+        assertEquals(2, expressNodes.size());
+        assertEquals(expressNodes.get(0).getExternalId().createExternalId(), expressNodes.get(1).getExternalId().createExternalId());
+        assertNotEquals(expressNodes.get(0).getExternalId().createBdioId(), expressNodes.get(1).getExternalId().createBdioId());
+        // The first variant keeps the plain id
+        assertTrue(expressNodes.stream().anyMatch(node -> node.getExternalId().createBdioId().toString().equals("http:npmjs/express/5.2.1")));
+    }
+
+    @Test
+    void sameComponentWithSameChildrenIsStillOneSharedNode() {
+        DetectCodeLocation a = codeLocation("a", "express", "5.2.1", "body-parser", "2.2.1");
+        DetectCodeLocation b = codeLocation("b", "express", "5.2.1", "body-parser", "2.2.1");
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        assertEquals(1, nodesNamed(aggregate, "express").size());
+        assertEquals(setOf("body-parser/2.2.1"), bodyParserVersionsBelow(aggregate, "a"));
+        assertEquals(setOf("body-parser/2.2.1"), bodyParserVersionsBelow(aggregate, "b"));
+    }
+
+    @Test
+    void differenceDeepInTheTreeSplitsTheAncestorsToo() {
+        // a: root -> express -> http -> body-parser 2.2.1 ; b: same but body-parser 2.2.2
+        DetectCodeLocation a = deepCodeLocation("a", "2.2.1");
+        DetectCodeLocation b = deepCodeLocation("b", "2.2.2");
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        assertEquals(setOf("body-parser/2.2.1"), bodyParserVersionsBelow(aggregate, "a"));
+        assertEquals(setOf("body-parser/2.2.2"), bodyParserVersionsBelow(aggregate, "b"));
+        assertEquals(2, nodesNamed(aggregate, "express").size());
+        assertEquals(2, nodesNamed(aggregate, "http").size());
+    }
+
+    private static Set<String> setOf(String... values) {
+        return new HashSet<>(Arrays.asList(values));
+    }
+
+    private DetectCodeLocation codeLocation(String dir, String parentName, String parentVersion, String childName, String childVersion) {
+        BasicDependencyGraph graph = new BasicDependencyGraph();
+        Dependency parent = npm(parentName, parentVersion);
+        graph.addDirectDependency(parent);
+        graph.addChildWithParent(npm(childName, childVersion), parent);
+        return forDir(dir, graph);
+    }
+
+    private DetectCodeLocation deepCodeLocation(String dir, String bodyParserVersion) {
+        BasicDependencyGraph graph = new BasicDependencyGraph();
+        Dependency express = npm("express", "5.2.1");
+        Dependency http = npm("http", "1.0.0");
+        graph.addDirectDependency(express);
+        graph.addChildWithParent(http, express);
+        graph.addChildWithParent(npm("body-parser", bodyParserVersion), http);
+        return forDir(dir, graph);
+    }
+
+    private DetectCodeLocation forDir(String dir, DependencyGraph graph) {
+        ExternalId projectId = externalIdFactory.createNameVersionExternalId(com.blackduck.integration.bdio.model.Forge.NPMJS, "project-" + dir, "1.0.0");
+        return DetectCodeLocation.forCreator(graph, new File(sourceDir, dir), projectId, "npm");
+    }
+
+    private Dependency npm(String name, String version) {
+        return new Dependency(name, version, externalIdFactory.createNameVersionExternalId(com.blackduck.integration.bdio.model.Forge.NPMJS, name, version), null);
+    }
+
+    private List<Dependency> nodesNamed(ProjectDependencyGraph aggregate, String name) {
+        List<Dependency> found = new ArrayList<>();
+        collect(aggregate, aggregate.getProjectDependency(), new HashSet<>(), found, name);
+        return found;
+    }
+
+    private void collect(DependencyGraph graph, Dependency node, Set<Dependency> seen, List<Dependency> found, String name) {
+        for (Dependency child : graph.getChildrenForParent(node)) {
+            if (seen.add(child)) {
+                if (name.equals(child.getName())) {
+                    found.add(child);
+                }
+                collect(graph, child, seen, found, name);
+            }
+        }
+    }
+
+    // "name/version" of every body-parser reachable from the wrapper node of the given code location directory
+    private Set<String> bodyParserVersionsBelow(ProjectDependencyGraph aggregate, String dir) {
+        Dependency wrapper = aggregate.getDirectDependencies().stream()
+            .filter(node -> node.getExternalId().createExternalId().contains("/" + dir + "/"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No wrapper node for " + dir));
+        List<Dependency> found = new ArrayList<>();
+        collect(aggregate, wrapper, new HashSet<>(), found, "body-parser");
+        return found.stream().map(node -> node.getName() + "/" + node.getVersion()).collect(Collectors.toSet());
+    }
+}
