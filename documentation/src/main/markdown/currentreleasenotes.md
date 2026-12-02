@@ -30,4 +30,4 @@
 
 ### Dependency Updates
 
-* 
+* Updated Guava to version 33.8.0.

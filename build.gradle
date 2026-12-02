@@ -142,7 +142,7 @@ allprojects {
     }
 
     dependencies {
-        implementation "com.google.guava:guava:32.1.2-jre"
+        implementation "com.google.guava:guava:33.8.0-jre"
         implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.3'
         implementation 'org.yaml:snakeyaml:2.0'
         // jackson-core is a transitive dep coming from jackson-dataformat-yaml
