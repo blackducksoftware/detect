@@ -55,11 +55,20 @@ public class BazelGraphProber {
         } catch (Exception e) {
             logger.debug("MAVEN_INSTALL probe failed: {}", e.getMessage());
         }
-        // Probe for maven_jar
-        try {
-            mavenJar = detectMavenJar();
-        } catch (Exception e) {
-            logger.debug("MAVEN_JAR probe failed: {}", e.getMessage());
+        // Probe for maven_jar — WORKSPACE-only, skip in BZLMOD mode.
+        // maven_jar() was deprecated in Bazel 2.0. Projects on modern Bazel
+        // cannot use it at all; BZLMOD-only projects have no //external: package, so the
+        // pipeline's XML query would fail with exit 7 and crash the extraction.
+        if (options.getMode() == BazelEnvironmentAnalyzer.Mode.BZLMOD) {
+            logger.debug("MAVEN_JAR pipeline skipped — maven_jar() is a legacy WORKSPACE-only rule not supported in BZLMOD mode.");
+        } else {
+            logger.warn("maven_jar() support is deprecated and will be removed in a future major release of Detect. " +
+                "Migrate your project to rules_jvm_external (maven_install) to ensure continued dependency scanning.");
+            try {
+                mavenJar = detectMavenJar();
+            } catch (Exception e) {
+                logger.debug("MAVEN_JAR probe failed: {}", e.getMessage());
+            }
         }
         // Probe for haskell_cabal_library
         try {
