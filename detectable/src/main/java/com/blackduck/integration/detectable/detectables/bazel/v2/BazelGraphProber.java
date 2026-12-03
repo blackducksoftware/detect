@@ -62,7 +62,7 @@ public class BazelGraphProber {
         if (options.getMode() == BazelEnvironmentAnalyzer.Mode.BZLMOD) {
             logger.debug("MAVEN_JAR pipeline skipped — maven_jar() is a legacy WORKSPACE-only rule not supported in BZLMOD mode.");
         } else {
-            logger.warn("maven_jar() support is deprecated and will be removed in a future major release of Detect. " +
+            logger.warn("maven_jar() support is deprecated and will be removed in the first major release after its deprecation. " +
                 "Migrate your project to rules_jvm_external (maven_install) to ensure continued dependency scanning.");
             try {
                 mavenJar = detectMavenJar();
