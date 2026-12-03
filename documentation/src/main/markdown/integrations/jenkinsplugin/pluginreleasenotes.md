@@ -5,7 +5,7 @@
 **Resolved issues**
 
 * (IDTCTJNKNS-288) Updates to jackson-core, jackson-databind, integration-common, jenkins-common, guava, spring-security-web, antlr4-runtime, commons-codec, and json-smart third party libraries to resolve vulnerabilities.
-* (IDTCTJNKNS-288) Replaced the Apache Commons Lang 2 library with Apache Commons Lang 3.
+* (IDTCTJNKNS-289) Replaced the Apache Commons Lang 2 library with Apache Commons Lang 3.
 
 <note type="note">Configuration and usage of the plugin is unchanged.</note>
 
@@ -22,8 +22,6 @@
 **Resolved issues**
 
 * (IDTCTJNKNS-286) Updates to xstream, json-path, json-smart, jackson-core, jackson-databind, jackson-annotations, plexus-utils, and commons-beanutils third party libraries to resolve vulnerabilities.
-
-<note type="note">Configuration and usage of the plugin is unchanged.</note>
 
 ## Version 11.0.0
 
