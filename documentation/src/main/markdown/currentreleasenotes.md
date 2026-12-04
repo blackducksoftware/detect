@@ -26,7 +26,7 @@
 
 ### Resolved issues
 
-* 
+* (IDETECT-5391) Fixed a JVM final field mutation warning (JEP 500) that was written to the console on Java 26 and later. The warning did not affect the scan.
 
 ### Dependency Updates
 
