@@ -22,7 +22,7 @@ buildscript {
 
 group = 'com.blackduck.integration'
 
-version = '12.3.0-SNAPSHOT'
+version = '12.3.0-SIGQA2-zahidblackduck.IDETECT-5404-npm-package-lock-dev-optional-filter-SNAPSHOT'
 
 apply plugin: 'com.blackduck.integration.solution'
 apply plugin: 'org.springframework.boot'
