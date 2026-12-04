@@ -26,7 +26,7 @@
 
 ### Resolved issues
 
-* 
+* (IDETECT-5364) Fixed a Bazel scan failure (exit code 7) that affected BZLMOD projects. [detect_product_short] now correctly skips the legacy `maven_jar` pipeline in BZLMOD mode, which does not support it.
 
 ### Dependency Updates
 
