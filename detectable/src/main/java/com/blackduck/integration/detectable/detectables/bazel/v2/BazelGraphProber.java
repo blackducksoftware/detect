@@ -62,8 +62,6 @@ public class BazelGraphProber {
         if (options.getMode() == BazelEnvironmentAnalyzer.Mode.BZLMOD) {
             logger.debug("MAVEN_JAR pipeline skipped — maven_jar() is a legacy WORKSPACE-only rule not supported in BZLMOD mode.");
         } else {
-            logger.warn("maven_jar() support is deprecated and will be removed in the first major release after its deprecation. " +
-                "Migrate your project to rules_jvm_external (maven_install) to ensure continued dependency scanning.");
             try {
                 mavenJar = detectMavenJar();
             } catch (Exception e) {
@@ -91,6 +89,8 @@ public class BazelGraphProber {
                 logger.debug("Both MAVEN_INSTALL and MAVEN_JAR indicated; preferring MAVEN_INSTALL and suppressing MAVEN_JAR.");
             }
         } else if (mavenJar) {
+            logger.warn("maven_jar() support is deprecated and will be removed in the first major release after its deprecation. " +
+                "Migrate your project to rules_jvm_external (maven_install) to ensure continued dependency scanning.");
             enabled.add(DependencySource.MAVEN_JAR);
         }
         if (haskell) {
