@@ -196,7 +196,7 @@ class BazelBattery {
             BAZEL_V2_BZLMOD_VERSION_RESOURCE,             // bazel --version (BZLMOD gate) -> 6.5.0, fast path disabled
             // Graph Probing Phase (5 queries to determine which pipelines to run)
             BAZEL_V2_BZLMOD_PROBE_MAVEN_INSTALL_RESOURCE,  // Probe for maven_install -> empty
-            BAZEL_V2_BZLMOD_PROBE_MAVEN_JAR_RESOURCE,      // Probe for maven_jar -> empty
+            // maven_jar probe is skipped in BZLMOD mode (no //external: package)
             BAZEL_V2_BZLMOD_PROBE_HASKELL_RESOURCE,        // Probe for haskell_cabal_library -> empty
             BAZEL_V2_BZLMOD_PROBE_HTTP_RESOURCE,           // Probe for HTTP archives -> finds gflags & glog (query kind(.*library, deps(target)))
             BAZEL_V2_BZLMOD_PROBE_CLASSIFY_GFLAGS_RESOURCE, // mod show_repo @com_github_gflags_gflags -> classifies gflags as HTTP family
