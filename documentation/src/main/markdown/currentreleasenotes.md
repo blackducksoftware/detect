@@ -26,8 +26,9 @@
 
 ### Resolved issues
 
+* (IDETECT-5364) Fixed a Bazel scan failure (exit code 7) that affected BZLMOD projects. [detect_product_short] now correctly skips the legacy `maven_jar` pipeline in BZLMOD mode, which does not support it.
 * (IDETECT-5391) Fixed a JVM final field mutation warning (JEP 500) that was written to the console on Java 26 and later. The warning did not affect the scan.
 
 ### Dependency Updates
 
-* 
+* Updated Guava to version 33.8.0.
