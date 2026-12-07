@@ -31,12 +31,7 @@ public class ListValueParser<T> extends ValueParser<List<T>> {
             String trimmedElement = element.trim();
 
             if (StringUtils.isBlank(trimmedElement)) {
-                throw new ValueParseException(rawValue, "List",
-                    String.format(
-                        "Failed to parse list '%s'. The list must be comma separated and each element in the list must not be empty (at least one character that is not whitespace).",
-                        rawValue
-                    )
-                );
+                continue; // skip blank elements produced by trailing/doubled delimiters
             } else {
                 parsedValues.add(valueParser.parse(trimmedElement));
             }

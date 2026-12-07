@@ -59,14 +59,37 @@ class ListValueParserTest {
     }
 
     @Test
-    public void failsToParseEmpty() {
+    public void skipsDoubledDelimiter() throws ValueParseException {
         ListValueParser<String> listValueParser = new TestDefaultListValueParser(new TestValueParser());
-        Assertions.assertThrows(ValueParseException.class, () -> listValueParser.parse("should,,throw"));
+        List<String> result = listValueParser.parse("should,,skip");
+        Assertions.assertEquals(Bds.listOf("should", "skip"), result);
     }
 
     @Test
-    public void failsToParseWhitespace() {
+    public void skipsWhitespaceOnlyElement() throws ValueParseException {
         ListValueParser<String> listValueParser = new TestDefaultListValueParser(new TestValueParser());
-        Assertions.assertThrows(ValueParseException.class, () -> listValueParser.parse("should,  ,throw"));
+        List<String> result = listValueParser.parse("should,  ,skip");
+        Assertions.assertEquals(Bds.listOf("should", "skip"), result);
+    }
+
+    @Test
+    public void skipsTrailingComma() throws ValueParseException {
+        ListValueParser<String> listValueParser = new TestDefaultListValueParser(new TestValueParser());
+        List<String> result = listValueParser.parse("protobuf, ");
+        Assertions.assertEquals(Bds.listOf("protobuf"), result);
+    }
+
+    @Test
+    public void skipsLeadingComma() throws ValueParseException {
+        ListValueParser<String> listValueParser = new TestDefaultListValueParser(new TestValueParser());
+        List<String> result = listValueParser.parse(", protobuf");
+        Assertions.assertEquals(Bds.listOf("protobuf"), result);
+    }
+
+    @Test
+    public void whitespaceOnlyValueReturnsEmptyList() throws ValueParseException {
+        ListValueParser<String> listValueParser = new TestDefaultListValueParser(new TestValueParser());
+        List<String> result = listValueParser.parse("  ");
+        Assertions.assertEquals(Bds.listOf(), result);
     }
 }
