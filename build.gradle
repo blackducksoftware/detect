@@ -22,7 +22,7 @@ buildscript {
 
 group = 'com.blackduck.integration'
 
-version = '12.3.0-SNAPSHOT'
+version = '12.3.0-SIGQA1-zahidblackduck.IDETECT-5332-pnpm-workspace-drop-bug-fix'
 
 apply plugin: 'com.blackduck.integration.solution'
 apply plugin: 'org.springframework.boot'
