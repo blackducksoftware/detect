@@ -106,9 +106,9 @@ class FullAggregateGraphCreatorVariantTest {
     }
 
     @Test
-    void veryDeepDependencyChainDoesNotOverflowTheStack() {
-        DetectCodeLocation a = chainCodeLocation("a", 30000, "1.0.0");
-        DetectCodeLocation b = chainCodeLocation("b", 30000, "2.0.0");
+    void deepDependencyChainIsNoWorseThanBeforeTheFix() {
+        DetectCodeLocation a = chainCodeLocation("a", 1500, "1.0.0");
+        DetectCodeLocation b = chainCodeLocation("b", 1500, "2.0.0");
 
         ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
 

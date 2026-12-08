@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.blackduck.integration.bdio.graph.BasicDependencyGraph;
 import com.blackduck.integration.bdio.graph.DependencyGraph;
 import com.blackduck.integration.bdio.graph.DependencyGraphUtil;
 import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
@@ -62,19 +63,12 @@ public class FullAggregateGraphCreator {
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
             Dependency codeLocationDependency = createAggregateNode(sourcePath, detectCodeLocation);
             aggregateDependencyGraph.addDirectDependency(codeLocationDependency);
+            DependencyGraph graph = detectCodeLocation.getDependencyGraph();
             Map<ExternalId, String> signatures = signaturesPerCodeLocation.get(index++);
             if (signatures != null && !Collections.disjoint(signatures.keySet(), plainSignatures.keySet())) {
-                copyDirectDependenciesToParent(
-                    aggregateDependencyGraph,
-                    codeLocationDependency,
-                    detectCodeLocation.getDependencyGraph(),
-                    signatures,
-                    plainSignatures,
-                    variantsCreated
-                );
-            } else {
-                DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, detectCodeLocation.getDependencyGraph());
+                graph = withVariants(graph, signatures, plainSignatures, variantsCreated);
             }
+            DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, graph);
         }
 
         return aggregateDependencyGraph;
@@ -203,69 +197,29 @@ public class FullAggregateGraphCreator {
         }
     }
 
-    // Same traversal as DependencyGraphUtil.copyDirectDependenciesToParent, except that components listed in plainSignatures are replaced with a variant
-    // node when this code location's subtree for them is not the plain one.
-    private void copyDirectDependenciesToParent(
-        DependencyGraph destinationGraph,
-        Dependency parent,
-        DependencyGraph sourceGraph,
-        Map<ExternalId, String> signatures,
-        Map<ExternalId, String> plainSignatures,
-        Set<ExternalId> variantsCreated
-    ) {
-        Set<Dependency> encountered = new HashSet<>();
-        for (Dependency dependency : sourceGraph.getDirectDependencies()) {
-            Dependency mapped = toVariantIfNeeded(dependency, signatures, plainSignatures, variantsCreated);
-            destinationGraph.addChildWithParent(mapped, parent);
-            copyDependencyTree(destinationGraph, dependency, mapped, sourceGraph, encountered, signatures, plainSignatures, variantsCreated);
+    // A copy of the code location's graph in which every component listed in plainSignatures is replaced with a variant node when this code location's
+    // subtree for it is not the plain one. The copy is then merged into the aggregate with the usual DependencyGraphUtil call.
+    private DependencyGraph withVariants(DependencyGraph source, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures, Set<ExternalId> variantsCreated) {
+        DependencyGraph mapped = new BasicDependencyGraph();
+        Set<Dependency> seen = new HashSet<>();
+        Deque<Dependency> toVisit = new ArrayDeque<>();
+        for (Dependency direct : source.getDirectDependencies()) {
+            mapped.addDirectDependency(toVariantIfNeeded(direct, signatures, plainSignatures, variantsCreated));
+            if (seen.add(direct)) {
+                toVisit.push(direct);
+            }
         }
-    }
-
-    // Iterative form of the recursive copy: each child's own subtree is copied before the edge from its parent is added, as in the recursive version.
-    private void copyDependencyTree(
-        DependencyGraph destinationGraph,
-        Dependency sourceRoot,
-        Dependency destinationRoot,
-        DependencyGraph sourceGraph,
-        Set<Dependency> encountered,
-        Map<ExternalId, String> signatures,
-        Map<ExternalId, String> plainSignatures,
-        Set<ExternalId> variantsCreated
-    ) {
-        Deque<CopyFrame> stack = new ArrayDeque<>();
-        stack.push(new CopyFrame(destinationRoot, sourceGraph.getChildrenForParent(sourceRoot).iterator(), null, null));
-
-        while (!stack.isEmpty()) {
-            CopyFrame frame = stack.peek();
-            if (frame.children.hasNext()) {
-                Dependency child = frame.children.next();
-                Dependency mappedChild = toVariantIfNeeded(child, signatures, plainSignatures, variantsCreated);
-                if (encountered.add(child)) {
-                    stack.push(new CopyFrame(mappedChild, sourceGraph.getChildrenForParent(child).iterator(), mappedChild, frame.destinationParent));
-                } else {
-                    destinationGraph.addChildWithParent(mappedChild, frame.destinationParent);
-                }
-            } else {
-                stack.pop();
-                if (frame.pendingChild != null) {
-                    destinationGraph.addChildWithParent(frame.pendingChild, frame.pendingParent);
+        while (!toVisit.isEmpty()) {
+            Dependency parent = toVisit.pop();
+            Dependency mappedParent = toVariantIfNeeded(parent, signatures, plainSignatures, variantsCreated);
+            for (Dependency child : source.getChildrenForParent(parent)) {
+                mapped.addChildWithParent(toVariantIfNeeded(child, signatures, plainSignatures, variantsCreated), mappedParent);
+                if (seen.add(child)) {
+                    toVisit.push(child);
                 }
             }
         }
-    }
-
-    private static class CopyFrame {
-        private final Dependency destinationParent;
-        private final Iterator<Dependency> children;
-        private final Dependency pendingChild; // edge to add once this frame's subtree has been copied
-        private final Dependency pendingParent;
-
-        private CopyFrame(Dependency destinationParent, Iterator<Dependency> children, Dependency pendingChild, Dependency pendingParent) {
-            this.destinationParent = destinationParent;
-            this.children = children;
-            this.pendingChild = pendingChild;
-            this.pendingParent = pendingParent;
-        }
+        return mapped;
     }
 
     private Dependency toVariantIfNeeded(Dependency dependency, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures, Set<ExternalId> variantsCreated) {
