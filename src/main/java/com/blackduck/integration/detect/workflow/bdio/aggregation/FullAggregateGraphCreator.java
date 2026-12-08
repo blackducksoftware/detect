@@ -6,11 +6,14 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +27,7 @@ import org.slf4j.LoggerFactory;
 
 import com.blackduck.integration.bdio.graph.DependencyGraph;
 import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
+import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.bdio.model.dependency.Dependency;
 import com.blackduck.integration.bdio.model.dependency.ProjectDependency;
 import com.blackduck.integration.bdio.model.externalid.ExternalId;
@@ -99,36 +103,74 @@ public class FullAggregateGraphCreator {
 
     // A signature identifies a component together with everything below it. Two nodes with the same ExternalId and the same signature are interchangeable.
     // Sub-projects are left out: they are not components and BDIO needs them to be unique by ExternalId.
+    // Only npm-family components (npm, yarn, pnpm and bun all use Forge.NPMJS) are returned, so every other detector aggregates exactly as before.
     private Map<ExternalId, String> computeSubtreeSignatures(DependencyGraph graph) {
-        Map<ExternalId, String> signatures = new HashMap<>();
+        Map<ExternalId, String> allSignatures = new HashMap<>();
         for (Dependency direct : graph.getDirectDependencies()) {
-            computeSubtreeSignature(graph, direct, signatures, new HashSet<>());
+            computeSubtreeSignature(graph, direct, allSignatures);
         }
-        return signatures;
+
+        Map<ExternalId, String> npmSignatures = new HashMap<>();
+        for (Map.Entry<ExternalId, String> entry : allSignatures.entrySet()) {
+            if (Forge.NPMJS.equals(entry.getKey().getForge())) {
+                npmSignatures.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return npmSignatures;
     }
 
-    private String computeSubtreeSignature(DependencyGraph graph, Dependency dependency, Map<ExternalId, String> signatures, Set<ExternalId> inProgress) {
-        ExternalId externalId = dependency.getExternalId();
-        String known = signatures.get(externalId);
-        if (known != null) {
-            return known;
-        }
-        if (!inProgress.add(externalId)) {
-            return "cycle"; // a dependency cycle: stop descending
+    // Post-order walk with an explicit stack: a deep dependency chain must not be able to overflow the call stack.
+    private void computeSubtreeSignature(DependencyGraph graph, Dependency root, Map<ExternalId, String> signatures) {
+        if (signatures.containsKey(root.getExternalId())) {
+            return;
         }
 
-        List<String> childSignatures = new ArrayList<>();
-        for (Dependency child : graph.getChildrenForParent(dependency)) {
-            childSignatures.add(computeSubtreeSignature(graph, child, signatures, inProgress));
-        }
-        Collections.sort(childSignatures);
-        inProgress.remove(externalId);
+        Deque<SignatureFrame> stack = new ArrayDeque<>();
+        Set<ExternalId> inProgress = new HashSet<>();
+        stack.push(new SignatureFrame(root, graph.getChildrenForParent(root).iterator()));
+        inProgress.add(root.getExternalId());
 
-        String signature = hash(externalId.createBdioId() + "|" + String.join(",", childSignatures));
-        if (!(dependency instanceof ProjectDependency)) {
-            signatures.put(externalId, signature);
+        while (!stack.isEmpty()) {
+            SignatureFrame frame = stack.peek();
+            if (frame.children.hasNext()) {
+                Dependency child = frame.children.next();
+                ExternalId childId = child.getExternalId();
+                String childSignature = signatures.get(childId);
+                if (childSignature == null) {
+                    if (inProgress.contains(childId)) {
+                        childSignature = "cycle"; // a dependency cycle: stop descending
+                    } else {
+                        inProgress.add(childId);
+                        stack.push(new SignatureFrame(child, graph.getChildrenForParent(child).iterator()));
+                        continue;
+                    }
+                }
+                frame.childSignatures.add(childSignature);
+            } else {
+                stack.pop();
+                ExternalId externalId = frame.dependency.getExternalId();
+                inProgress.remove(externalId);
+                Collections.sort(frame.childSignatures);
+                String signature = hash(externalId.createBdioId() + "|" + String.join(",", frame.childSignatures));
+                if (!(frame.dependency instanceof ProjectDependency)) {
+                    signatures.put(externalId, signature);
+                }
+                if (!stack.isEmpty()) {
+                    stack.peek().childSignatures.add(signature);
+                }
+            }
         }
-        return signature;
+    }
+
+    private static class SignatureFrame {
+        private final Dependency dependency;
+        private final Iterator<Dependency> children;
+        private final List<String> childSignatures = new ArrayList<>();
+
+        private SignatureFrame(Dependency dependency, Iterator<Dependency> children) {
+            this.dependency = dependency;
+            this.children = children;
+        }
     }
 
     private String hash(String value) {
@@ -162,22 +204,50 @@ public class FullAggregateGraphCreator {
         }
     }
 
+    // Iterative form of the recursive copy: each child's own subtree is copied before the edge from its parent is added, as in the recursive version.
     private void copyDependencyTree(
         DependencyGraph destinationGraph,
-        Dependency sourceParent,
-        Dependency destinationParent,
+        Dependency sourceRoot,
+        Dependency destinationRoot,
         DependencyGraph sourceGraph,
         Set<Dependency> encountered,
         Map<ExternalId, String> signatures,
         Map<ExternalId, String> plainSignatures,
         Set<ExternalId> variantsCreated
     ) {
-        for (Dependency child : sourceGraph.getChildrenForParent(sourceParent)) {
-            Dependency mappedChild = toVariantIfNeeded(child, signatures, plainSignatures, variantsCreated);
-            if (encountered.add(child)) {
-                copyDependencyTree(destinationGraph, child, mappedChild, sourceGraph, encountered, signatures, plainSignatures, variantsCreated);
+        Deque<CopyFrame> stack = new ArrayDeque<>();
+        stack.push(new CopyFrame(destinationRoot, sourceGraph.getChildrenForParent(sourceRoot).iterator(), null, null));
+
+        while (!stack.isEmpty()) {
+            CopyFrame frame = stack.peek();
+            if (frame.children.hasNext()) {
+                Dependency child = frame.children.next();
+                Dependency mappedChild = toVariantIfNeeded(child, signatures, plainSignatures, variantsCreated);
+                if (encountered.add(child)) {
+                    stack.push(new CopyFrame(mappedChild, sourceGraph.getChildrenForParent(child).iterator(), mappedChild, frame.destinationParent));
+                } else {
+                    destinationGraph.addChildWithParent(mappedChild, frame.destinationParent);
+                }
+            } else {
+                stack.pop();
+                if (frame.pendingChild != null) {
+                    destinationGraph.addChildWithParent(frame.pendingChild, frame.pendingParent);
+                }
             }
-            destinationGraph.addChildWithParent(mappedChild, destinationParent);
+        }
+    }
+
+    private static class CopyFrame {
+        private final Dependency destinationParent;
+        private final Iterator<Dependency> children;
+        private final Dependency pendingChild; // edge to add once this frame's subtree has been copied
+        private final Dependency pendingParent;
+
+        private CopyFrame(Dependency destinationParent, Iterator<Dependency> children, Dependency pendingChild, Dependency pendingParent) {
+            this.destinationParent = destinationParent;
+            this.children = children;
+            this.pendingChild = pendingChild;
+            this.pendingParent = pendingParent;
         }
     }
 
