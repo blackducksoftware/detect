@@ -72,6 +72,53 @@ class FullAggregateGraphCreatorVariantTest {
         assertEquals(2, nodesNamed(aggregate, "http").size());
     }
 
+    @Test
+    void nonNpmComponentsAreAggregatedAsBefore() {
+        // Same shape as the npm conflict, but another ecosystem: the nodes stay merged exactly as the aggregator always did.
+        DetectCodeLocation a = otherForgeCodeLocation("a", "2.2.1");
+        DetectCodeLocation b = otherForgeCodeLocation("b", "2.2.2");
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        List<Dependency> parents = nodesNamed(aggregate, "parent");
+        assertEquals(1, parents.size());
+        assertEquals("http:pypi/parent/1.0.0", parents.get(0).getExternalId().createBdioId().toString());
+        assertEquals(2, aggregate.getChildrenForParent(parents.get(0)).size());
+    }
+
+    @Test
+    void veryDeepDependencyChainDoesNotOverflowTheStack() {
+        DetectCodeLocation a = chainCodeLocation("a", 30000, "1.0.0");
+        DetectCodeLocation b = chainCodeLocation("b", 30000, "2.0.0");
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        assertEquals(2, aggregate.getDirectDependencies().size());
+    }
+
+    private DetectCodeLocation otherForgeCodeLocation(String dir, String childVersion) {
+        BasicDependencyGraph graph = new BasicDependencyGraph();
+        Dependency parent = new Dependency("parent", "1.0.0", externalIdFactory.createNameVersionExternalId(com.blackduck.integration.bdio.model.Forge.PYPI, "parent", "1.0.0"), null);
+        Dependency child = new Dependency("child", childVersion, externalIdFactory.createNameVersionExternalId(com.blackduck.integration.bdio.model.Forge.PYPI, "child", childVersion), null);
+        graph.addDirectDependency(parent);
+        graph.addChildWithParent(child, parent);
+        return forDir(dir, graph);
+    }
+
+    // chain-0 -> chain-1 -> ... -> chain-(depth-1) -> leaf; the leaf version differs per code location so every link of the chain conflicts
+    private DetectCodeLocation chainCodeLocation(String dir, int depth, String leafVersion) {
+        BasicDependencyGraph graph = new BasicDependencyGraph();
+        Dependency previous = npm("chain-0", "1.0.0");
+        graph.addDirectDependency(previous);
+        for (int i = 1; i < depth; i++) {
+            Dependency next = npm("chain-" + i, "1.0.0");
+            graph.addChildWithParent(next, previous);
+            previous = next;
+        }
+        graph.addChildWithParent(npm("leaf", leafVersion), previous);
+        return forDir(dir, graph);
+    }
+
     private static Set<String> setOf(String... values) {
         return new HashSet<>(Arrays.asList(values));
     }
