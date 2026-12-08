@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.blackduck.integration.bdio.graph.DependencyGraph;
+import com.blackduck.integration.bdio.graph.DependencyGraphUtil;
 import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
 import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.bdio.model.dependency.Dependency;
@@ -47,9 +48,12 @@ public class FullAggregateGraphCreator {
         // The aggregate graph identifies a node only by its ExternalId, so a component that appears in several code locations is one shared node and
         // the children from every code location get merged onto it. When those children differ, that produces dependency paths that do not exist.
         // Find those components first so they can be kept apart per code location.
+        // Only code locations made up entirely of npm components take part (npm, yarn, pnpm and bun all use Forge.NPMJS). Every other code location, including
+        // one that mixes forges such as CocoaPods, is aggregated exactly as before. A null entry in this list marks such a code location.
         List<Map<ExternalId, String>> signaturesPerCodeLocation = new ArrayList<>();
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
-            signaturesPerCodeLocation.add(computeSubtreeSignatures(detectCodeLocation.getDependencyGraph()));
+            DependencyGraph graph = detectCodeLocation.getDependencyGraph();
+            signaturesPerCodeLocation.add(isNpmOnly(graph) ? computeSubtreeSignatures(graph) : null);
         }
         Map<ExternalId, String> plainSignatures = findConflictingComponents(signaturesPerCodeLocation);
 
@@ -58,22 +62,19 @@ public class FullAggregateGraphCreator {
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
             Dependency codeLocationDependency = createAggregateNode(sourcePath, detectCodeLocation);
             aggregateDependencyGraph.addDirectDependency(codeLocationDependency);
-            copyDirectDependenciesToParent(
-                aggregateDependencyGraph,
-                codeLocationDependency,
-                detectCodeLocation.getDependencyGraph(),
-                signaturesPerCodeLocation.get(index++),
-                plainSignatures,
-                variantsCreated
-            );
-        }
-
-        if (!plainSignatures.isEmpty()) {
-            logger.info(
-                "{} component(s) resolved to different dependencies in different code locations; kept {} separate variant node(s) so each code location keeps its own dependency paths.",
-                plainSignatures.size(),
-                variantsCreated.size()
-            );
+            Map<ExternalId, String> signatures = signaturesPerCodeLocation.get(index++);
+            if (signatures != null && !Collections.disjoint(signatures.keySet(), plainSignatures.keySet())) {
+                copyDirectDependenciesToParent(
+                    aggregateDependencyGraph,
+                    codeLocationDependency,
+                    detectCodeLocation.getDependencyGraph(),
+                    signatures,
+                    plainSignatures,
+                    variantsCreated
+                );
+            } else {
+                DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, detectCodeLocation.getDependencyGraph());
+            }
         }
 
         return aggregateDependencyGraph;
@@ -86,6 +87,9 @@ public class FullAggregateGraphCreator {
     private Map<ExternalId, String> findConflictingComponents(List<Map<ExternalId, String>> signaturesPerCodeLocation) {
         Map<ExternalId, Set<String>> signaturesByComponent = new HashMap<>();
         for (Map<ExternalId, String> signatures : signaturesPerCodeLocation) {
+            if (signatures == null) {
+                continue;
+            }
             for (Map.Entry<ExternalId, String> entry : signatures.entrySet()) {
                 signaturesByComponent.computeIfAbsent(entry.getKey(), key -> new TreeSet<>()).add(entry.getValue());
             }
@@ -103,20 +107,33 @@ public class FullAggregateGraphCreator {
 
     // A signature identifies a component together with everything below it. Two nodes with the same ExternalId and the same signature are interchangeable.
     // Sub-projects are left out: they are not components and BDIO needs them to be unique by ExternalId.
-    // Only npm-family components (npm, yarn, pnpm and bun all use Forge.NPMJS) are returned, so every other detector aggregates exactly as before.
     private Map<ExternalId, String> computeSubtreeSignatures(DependencyGraph graph) {
-        Map<ExternalId, String> allSignatures = new HashMap<>();
+        Map<ExternalId, String> signatures = new HashMap<>();
         for (Dependency direct : graph.getDirectDependencies()) {
-            computeSubtreeSignature(graph, direct, allSignatures);
+            computeSubtreeSignature(graph, direct, signatures);
         }
+        return signatures;
+    }
 
-        Map<ExternalId, String> npmSignatures = new HashMap<>();
-        for (Map.Entry<ExternalId, String> entry : allSignatures.entrySet()) {
-            if (Forge.NPMJS.equals(entry.getKey().getForge())) {
-                npmSignatures.put(entry.getKey(), entry.getValue());
+    // True when the graph has components and all of them are npm components. Sub-projects are not components and are not checked.
+    private boolean isNpmOnly(DependencyGraph graph) {
+        boolean foundComponent = false;
+        Set<ExternalId> seen = new HashSet<>();
+        Deque<Dependency> toVisit = new ArrayDeque<>(graph.getDirectDependencies());
+        while (!toVisit.isEmpty()) {
+            Dependency dependency = toVisit.pop();
+            if (!seen.add(dependency.getExternalId())) {
+                continue;
             }
+            if (!(dependency instanceof ProjectDependency)) {
+                if (!Forge.NPMJS.equals(dependency.getExternalId().getForge())) {
+                    return false;
+                }
+                foundComponent = true;
+            }
+            toVisit.addAll(graph.getChildrenForParent(dependency));
         }
-        return npmSignatures;
+        return foundComponent;
     }
 
     // Post-order walk with an explicit stack: a deep dependency chain must not be able to overflow the call stack.

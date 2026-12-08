@@ -87,6 +87,25 @@ class FullAggregateGraphCreatorVariantTest {
     }
 
     @Test
+    void codeLocationMixingForgesIsAggregatedAsBefore() {
+        // b has the same npm shape as the conflict, but also holds a component of another forge (like CocoaPods with node_modules pods), so it is left alone.
+        DetectCodeLocation a = codeLocation("a", "express", "5.2.1", "body-parser", "2.2.1");
+        BasicDependencyGraph mixed = new BasicDependencyGraph();
+        Dependency express = npm("express", "5.2.1");
+        mixed.addDirectDependency(express);
+        mixed.addChildWithParent(npm("body-parser", "2.2.2"), express);
+        mixed.addDirectDependency(new Dependency("other", "1.0.0", externalIdFactory.createNameVersionExternalId(com.blackduck.integration.bdio.model.Forge.PYPI, "other", "1.0.0"), null));
+        DetectCodeLocation b = forDir("b", mixed);
+
+        ProjectDependencyGraph aggregate = new FullAggregateGraphCreator().aggregateCodeLocations(sourceDir, new NameVersion("p", "1"), Arrays.asList(a, b));
+
+        List<Dependency> expressNodes = nodesNamed(aggregate, "express");
+        assertEquals(1, expressNodes.size());
+        assertEquals("http:npmjs/express/5.2.1", expressNodes.get(0).getExternalId().createBdioId().toString());
+        assertEquals(2, aggregate.getChildrenForParent(expressNodes.get(0)).size());
+    }
+
+    @Test
     void veryDeepDependencyChainDoesNotOverflowTheStack() {
         DetectCodeLocation a = chainCodeLocation("a", 30000, "1.0.0");
         DetectCodeLocation b = chainCodeLocation("b", 30000, "2.0.0");
