@@ -3,33 +3,19 @@ package com.blackduck.integration.detect.workflow.bdio.aggregation;
 import static com.blackduck.integration.detect.tool.detector.CodeLocationConverter.DETECT_FORGE;
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.blackduck.integration.bdio.graph.BasicDependencyGraph;
-import com.blackduck.integration.bdio.graph.DependencyGraph;
 import com.blackduck.integration.bdio.graph.DependencyGraphUtil;
+import com.blackduck.integration.bdio.graph.DependencyGraph;
 import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
-import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.bdio.model.dependency.Dependency;
 import com.blackduck.integration.bdio.model.dependency.ProjectDependency;
 import com.blackduck.integration.bdio.model.externalid.ExternalId;
@@ -46,191 +32,17 @@ public class FullAggregateGraphCreator {
         ProjectDependency projectDependency = new ProjectDependency(projectExternalId);
         ProjectDependencyGraph aggregateDependencyGraph = new ProjectDependencyGraph(projectDependency);
 
-        // The aggregate graph identifies a node only by its ExternalId, so a component that appears in several code locations is one shared node and
-        // the children from every code location get merged onto it. When those children differ, that produces dependency paths that do not exist.
-        // Find those components first so they can be kept apart per code location.
-        // Only code locations made up entirely of npm components take part (npm, yarn, pnpm and bun all use Forge.NPMJS). Every other code location, including
-        // one that mixes forges such as CocoaPods, is aggregated exactly as before. A null entry in this list marks such a code location.
-        List<Map<ExternalId, String>> signaturesPerCodeLocation = new ArrayList<>();
-        for (DetectCodeLocation detectCodeLocation : codeLocations) {
-            DependencyGraph graph = detectCodeLocation.getDependencyGraph();
-            signaturesPerCodeLocation.add(isNpmOnly(graph) ? computeSubtreeSignatures(graph) : null);
-        }
-        Map<ExternalId, String> plainSignatures = findConflictingComponents(signaturesPerCodeLocation);
+        // Same npm component with different dependencies in different code locations: keep them apart (see NpmVariantSplitter). Other graphs come back unchanged.
+        List<DependencyGraph> graphs = new NpmVariantSplitter().graphsWithVariants(codeLocations);
 
         int index = 0;
-        Set<ExternalId> variantsCreated = new HashSet<>();
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
             Dependency codeLocationDependency = createAggregateNode(sourcePath, detectCodeLocation);
             aggregateDependencyGraph.addDirectDependency(codeLocationDependency);
-            DependencyGraph graph = detectCodeLocation.getDependencyGraph();
-            Map<ExternalId, String> signatures = signaturesPerCodeLocation.get(index++);
-            if (signatures != null && !Collections.disjoint(signatures.keySet(), plainSignatures.keySet())) {
-                graph = withVariants(graph, signatures, plainSignatures, variantsCreated);
-            }
-            DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, graph);
+            DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, graphs.get(index++));
         }
 
         return aggregateDependencyGraph;
-    }
-
-    /**
-     * @return for every component whose subtree is not identical in all the code locations it appears in, the signature of the subtree that keeps the plain
-     * ExternalId. Every other subtree of that component becomes a variant. Empty when there are no such components.
-     */
-    private Map<ExternalId, String> findConflictingComponents(List<Map<ExternalId, String>> signaturesPerCodeLocation) {
-        Map<ExternalId, Set<String>> signaturesByComponent = new HashMap<>();
-        for (Map<ExternalId, String> signatures : signaturesPerCodeLocation) {
-            if (signatures == null) {
-                continue;
-            }
-            for (Map.Entry<ExternalId, String> entry : signatures.entrySet()) {
-                signaturesByComponent.computeIfAbsent(entry.getKey(), key -> new TreeSet<>()).add(entry.getValue());
-            }
-        }
-
-        Map<ExternalId, String> plainSignatures = new HashMap<>();
-        for (Map.Entry<ExternalId, Set<String>> entry : signaturesByComponent.entrySet()) {
-            if (entry.getValue().size() > 1) {
-                // TreeSet: deterministic choice, independent of code location order
-                plainSignatures.put(entry.getKey(), entry.getValue().iterator().next());
-            }
-        }
-        return plainSignatures;
-    }
-
-    // A signature identifies a component together with everything below it. Two nodes with the same ExternalId and the same signature are interchangeable.
-    // Sub-projects are left out: they are not components and BDIO needs them to be unique by ExternalId.
-    private Map<ExternalId, String> computeSubtreeSignatures(DependencyGraph graph) {
-        Map<ExternalId, String> signatures = new HashMap<>();
-        for (Dependency direct : graph.getDirectDependencies()) {
-            computeSubtreeSignature(graph, direct, signatures);
-        }
-        return signatures;
-    }
-
-    // True when the graph has components and all of them are npm components. Sub-projects are not components and are not checked.
-    private boolean isNpmOnly(DependencyGraph graph) {
-        boolean foundComponent = false;
-        Set<ExternalId> seen = new HashSet<>();
-        Deque<Dependency> toVisit = new ArrayDeque<>(graph.getDirectDependencies());
-        while (!toVisit.isEmpty()) {
-            Dependency dependency = toVisit.pop();
-            if (!seen.add(dependency.getExternalId())) {
-                continue;
-            }
-            if (!(dependency instanceof ProjectDependency)) {
-                if (!Forge.NPMJS.equals(dependency.getExternalId().getForge())) {
-                    return false;
-                }
-                foundComponent = true;
-            }
-            toVisit.addAll(graph.getChildrenForParent(dependency));
-        }
-        return foundComponent;
-    }
-
-    // Post-order walk with an explicit stack: a deep dependency chain must not be able to overflow the call stack.
-    private void computeSubtreeSignature(DependencyGraph graph, Dependency root, Map<ExternalId, String> signatures) {
-        if (signatures.containsKey(root.getExternalId())) {
-            return;
-        }
-
-        Deque<SignatureFrame> stack = new ArrayDeque<>();
-        Set<ExternalId> inProgress = new HashSet<>();
-        stack.push(new SignatureFrame(root, graph.getChildrenForParent(root).iterator()));
-        inProgress.add(root.getExternalId());
-
-        while (!stack.isEmpty()) {
-            SignatureFrame frame = stack.peek();
-            if (frame.children.hasNext()) {
-                Dependency child = frame.children.next();
-                ExternalId childId = child.getExternalId();
-                String childSignature = signatures.get(childId);
-                if (childSignature == null) {
-                    if (inProgress.contains(childId)) {
-                        childSignature = "cycle"; // a dependency cycle: stop descending
-                    } else {
-                        inProgress.add(childId);
-                        stack.push(new SignatureFrame(child, graph.getChildrenForParent(child).iterator()));
-                        continue;
-                    }
-                }
-                frame.childSignatures.add(childSignature);
-            } else {
-                stack.pop();
-                ExternalId externalId = frame.dependency.getExternalId();
-                inProgress.remove(externalId);
-                Collections.sort(frame.childSignatures);
-                String signature = hash(externalId.createBdioId() + "|" + String.join(",", frame.childSignatures));
-                if (!(frame.dependency instanceof ProjectDependency)) {
-                    signatures.put(externalId, signature);
-                }
-                if (!stack.isEmpty()) {
-                    stack.peek().childSignatures.add(signature);
-                }
-            }
-        }
-    }
-
-    private static class SignatureFrame {
-        private final Dependency dependency;
-        private final Iterator<Dependency> children;
-        private final List<String> childSignatures = new ArrayList<>();
-
-        private SignatureFrame(Dependency dependency, Iterator<Dependency> children) {
-            this.dependency = dependency;
-            this.children = children;
-        }
-    }
-
-    private String hash(String value) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-1").digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (int i = 0; i < 6; i++) {
-                hex.append(String.format("%02x", digest[i]));
-            }
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 is not available", e);
-        }
-    }
-
-    // A copy of the code location's graph in which every component listed in plainSignatures is replaced with a variant node when this code location's
-    // subtree for it is not the plain one. The copy is then merged into the aggregate with the usual DependencyGraphUtil call.
-    private DependencyGraph withVariants(DependencyGraph source, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures, Set<ExternalId> variantsCreated) {
-        DependencyGraph mapped = new BasicDependencyGraph();
-        Set<Dependency> seen = new HashSet<>();
-        Deque<Dependency> toVisit = new ArrayDeque<>();
-        for (Dependency direct : source.getDirectDependencies()) {
-            mapped.addDirectDependency(toVariantIfNeeded(direct, signatures, plainSignatures, variantsCreated));
-            if (seen.add(direct)) {
-                toVisit.push(direct);
-            }
-        }
-        while (!toVisit.isEmpty()) {
-            Dependency parent = toVisit.pop();
-            Dependency mappedParent = toVariantIfNeeded(parent, signatures, plainSignatures, variantsCreated);
-            for (Dependency child : source.getChildrenForParent(parent)) {
-                mapped.addChildWithParent(toVariantIfNeeded(child, signatures, plainSignatures, variantsCreated), mappedParent);
-                if (seen.add(child)) {
-                    toVisit.push(child);
-                }
-            }
-        }
-        return mapped;
-    }
-
-    private Dependency toVariantIfNeeded(Dependency dependency, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures, Set<ExternalId> variantsCreated) {
-        String plainSignature = plainSignatures.get(dependency.getExternalId());
-        String signature = signatures.get(dependency.getExternalId());
-        if (plainSignature == null || signature == null || plainSignature.equals(signature)) {
-            return dependency;
-        }
-        VariantExternalId variantExternalId = new VariantExternalId(dependency.getExternalId(), signature);
-        variantsCreated.add(variantExternalId);
-        return new Dependency(dependency.getName(), dependency.getVersion(), variantExternalId, dependency.getScope());
     }
 
     private Dependency createAggregateNode(File sourcePath, DetectCodeLocation codeLocation) {
