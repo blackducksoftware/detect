@@ -32,8 +32,8 @@ public class FullAggregateGraphCreator {
         ProjectDependency projectDependency = new ProjectDependency(projectExternalId);
         ProjectDependencyGraph aggregateDependencyGraph = new ProjectDependencyGraph(projectDependency);
 
-        // Same npm component with different dependencies in different code locations: keep them apart (see NpmVariantSplitter). Other graphs come back unchanged.
-        List<DependencyGraph> graphs = new NpmVariantSplitter().graphsWithVariants(codeLocations);
+        // Same npm component with different dependencies in different code locations: keep them apart. Other graphs come back unchanged.
+        List<DependencyGraph> graphs = NpmVariantSplitter.graphsWithVariants(codeLocations);
 
         int index = 0;
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
