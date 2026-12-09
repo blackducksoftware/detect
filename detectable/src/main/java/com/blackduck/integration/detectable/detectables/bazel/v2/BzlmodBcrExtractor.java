@@ -196,7 +196,22 @@ public class BzlmodBcrExtractor {
         // extension sub-repos (@@mod++ext+subrepo), which have no mod graph entry — resolveLabel
         // returns empty for those and they are absent from targetModuleNames, falling through to
         // separate pipelines (MAVEN_INSTALL for JVM deps managed by rules_jvm_external, etc.).
-        Set<String> targetModuleNames = getTargetScopedModuleNames(resolver);
+        // getTargetScopedModuleNames may return Collections.emptySet() (immutable) on failure;
+        // copy into a mutable set so we can augment it with direct deps below.
+        Set<String> targetModuleNames = new LinkedHashSet<>(getTargetScopedModuleNames(resolver));
+
+        // Always include direct bazel_dep module names regardless of library-query footprint.
+        // Modules like rules_java and rules_python provide rule macros rather than compiled
+        // library targets, so kind(.*library, deps(target)) never surfaces them — but the
+        // developer explicitly declared them in MODULE.bazel. Direct declarations are treated
+        // as unconditionally in-scope; the library query still governs transitive modules.
+        for (String directKey : tree.directModuleKeys) {
+            String name = BzlmodGraphJsonParser.extractName(directKey);
+            if (!BazelInfrastructureModules.isHardExcluded(name)) {
+                targetModuleNames.add(name);
+            }
+        }
+
         if (!targetModuleNames.isEmpty()) {
             Set<String> filtered = new LinkedHashSet<>();
             for (String key : allKeys) {
