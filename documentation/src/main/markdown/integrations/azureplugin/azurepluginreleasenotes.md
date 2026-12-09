@@ -1,5 +1,13 @@
 # Release Notes for Azure DevOps Plugin
 
+## Version 12.0.1
+
+**Resolved issues**
+
+* (DETECTADO-XXX) Updates to adm-zip, brace-expansion, and http-cache-semantics third party libraries to resolve vulnerabilities.
+
+<note type="note">Configuration and usage of the plugin is unchanged.</note>
+
 ## Version 12.0.0
 
 **New features**
