@@ -4,7 +4,7 @@
 
 **Resolved issues**
 
-* (DETECTADO-XXX) Updates to adm-zip, brace-expansion, and http-cache-semantics third party libraries to resolve vulnerabilities.
+* (DETECTADO-115) Updates to adm-zip, brace-expansion, and http-cache-semantics third party libraries to resolve vulnerabilities.
 
 <note type="note">Configuration and usage of the plugin is unchanged.</note>
 
