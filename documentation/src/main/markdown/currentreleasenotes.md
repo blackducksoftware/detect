@@ -28,6 +28,7 @@
 
 * (IDETECT-5364) Fixed a Bazel scan failure (exit code 7) that affected BZLMOD projects. [detect_product_short] now correctly skips the legacy `maven_jar` pipeline in BZLMOD mode, which does not support it.
 * (IDETECT-5391) Fixed a Java Virtual Machine (JVM) warning about final field mutation (JEP 500) that appeared in the console output when [detect_product_short] ran on Java 26 or later. The warning did not affect scan results.
+* (IDETECT-5404) Fixed an issue where the NPM Package Lock detector did not exclude `devOptional` packages when `detect.npm.dependency.types.excluded` was set to `DEV,OPTIONAL`.
 
 ### Dependency Updates
 

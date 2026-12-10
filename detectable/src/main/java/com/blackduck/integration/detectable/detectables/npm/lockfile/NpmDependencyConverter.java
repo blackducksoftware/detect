@@ -85,7 +85,7 @@ public class NpmDependencyConverter {
             // build the ExternalId from the actual name so the BOM identifies the real component.
             String actualName = packageLockDependency.name != null ? packageLockDependency.name : packageKey;
 
-            NpmDependency dependency = createNpmDependency(packageKey, actualName, packageLockDependency.version, packageLockDependency.dev, packageLockDependency.peer, packageLockDependency.optional);
+            NpmDependency dependency = createNpmDependency(packageKey, actualName, packageLockDependency.version, packageLockDependency.dev, packageLockDependency.peer, packageLockDependency.optional, Boolean.TRUE.equals(packageLockDependency.devOptional));
             dependency.setParent(parent);
             children.add(dependency);
 
@@ -109,7 +109,7 @@ public class NpmDependencyConverter {
             String packageName = packageEntry.getKey();
             PackageLockDependency packageLockDependency = packageEntry.getValue();
 
-            NpmDependency dependency = createNpmDependency(packageName, packageName, packageLockDependency.version, packageLockDependency.dev, packageLockDependency.peer, packageLockDependency.optional);
+            NpmDependency dependency = createNpmDependency(packageName, packageName, packageLockDependency.version, packageLockDependency.dev, packageLockDependency.peer, packageLockDependency.optional, false);
             dependency.setParent(parent);
             children.add(dependency);
 
@@ -122,12 +122,12 @@ public class NpmDependencyConverter {
         return children;
     }
 
-    private NpmDependency createNpmDependency(String lookupName, String actualName, String version, Boolean isDev, Boolean isPeer, Boolean isOptional) {
+    private NpmDependency createNpmDependency(String lookupName, String actualName, String version, Boolean isDev, Boolean isPeer, Boolean isOptional, boolean devOptional) {
         boolean dev = isDev != null && isDev;
         boolean peer = isPeer != null && isPeer;
         boolean optional = isOptional != null && isOptional;
         ExternalId externalId = externalIdFactory.createNameVersionExternalId(Forge.NPMJS, actualName, version);
-        return new NpmDependency(lookupName, version, externalId, dev, peer, optional);
+        return new NpmDependency(lookupName, version, externalId, dev, peer, optional, devOptional);
     }
 
     public List<NpmRequires> convertNameVersionMapToRequires(MultiValuedMap<String, String> requires) {
