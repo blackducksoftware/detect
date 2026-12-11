@@ -30,7 +30,7 @@ class PixiCliDetectableTest {
     File dir;
 
     private PixiCliDetectable detectable(PixiResolver resolver, DetectableExecutableRunner runner) {
-        return new PixiCliDetectable(new DetectableEnvironment(dir), new SimpleFileFinder(), resolver, runner, new PixiCliExtractor());
+        return new PixiCliDetectable(new DetectableEnvironment(dir), new SimpleFileFinder(), resolver, runner, mock(PixiCliExtractor.class));
     }
 
     private PixiCliDetectable detectableWithVersionOutput(String versionOutput) throws Exception {

@@ -1,0 +1,97 @@
+package com.blackduck.integration.detectable.detectables.pixi.unit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.blackduck.integration.bdio.model.externalid.ExternalIdFactory;
+import com.blackduck.integration.detectable.ExecutableTarget;
+import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
+import com.blackduck.integration.detectable.detectables.conda.parser.CondaDependencyCreator;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
+import com.blackduck.integration.detectable.detectables.pixi.parser.PixiDependencyCreator;
+import com.blackduck.integration.detectable.detectables.pixi.parser.PixiParser;
+import com.blackduck.integration.detectable.extraction.Extraction;
+import com.blackduck.integration.detectable.util.ToolVersionLogger;
+import com.blackduck.integration.executable.Executable;
+import com.blackduck.integration.executable.ExecutableOutput;
+import com.google.gson.Gson;
+
+class PixiCliExtractorTest {
+    private static final String INFO = "{\"project_info\":{\"name\":\"ws\"},\"environments_info\":["
+        + "{\"name\":\"default\",\"platforms\":[{\"name\":\"win-64\",\"subdir\":\"win-64\"},{\"name\":\"linux-64\",\"subdir\":\"linux-64\"}]},"
+        + "{\"name\":\"test\",\"platforms\":[{\"name\":\"win-64\",\"subdir\":\"win-64\"}]}]}";
+    private static final String LIST = "[{\"name\":\"zlib\",\"version\":\"1.3\",\"build\":\"h_0\",\"kind\":\"conda\",\"subdir\":\"win-64\",\"url\":\"https://c\"}]";
+    private static final String TREE = "[{\"name\":\"zlib\",\"version\":\"1.3\",\"kind\":\"conda\",\"dependencies\":[]}]";
+
+    private final List<List<String>> commands = new ArrayList<>();
+
+    private PixiCliExtractor extractor(String info) throws Exception {
+        DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
+        when(runner.executeSuccessfully(any())).thenAnswer(invocation -> {
+            Executable executable = invocation.getArgument(0);
+            List<String> command = executable.getCommandWithArguments();
+            commands.add(command);
+            String sub = command.get(1);
+            String out = "info".equals(sub) ? info : "list".equals(sub) ? LIST : TREE;
+            return new ExecutableOutput(0, out, "");
+        });
+        PixiParser parser = new PixiParser(new Gson(), new PixiDependencyCreator(new CondaDependencyCreator(new ExternalIdFactory())));
+        return new PixiCliExtractor(runner, parser, new ExternalIdFactory(), mock(ToolVersionLogger.class));
+    }
+
+    @Test
+    void createsOneCodeLocationPerEnvironmentAndRunsEveryPlatformLocked() throws Exception {
+        Extraction extraction = extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(2, extraction.getCodeLocations().size());
+        assertTrue(extraction.getCodeLocations().stream().allMatch(cl -> cl.getExternalId().isPresent()));
+
+        // info + (list, tree) for default/win-64, default/linux-64, test/win-64
+        List<List<String>> listAndTree = new ArrayList<>(commands.subList(1, commands.size()));
+        assertEquals(6, listAndTree.size());
+        for (List<String> command : listAndTree) {
+            assertTrue(command.contains("--locked"), command.toString());
+            assertTrue(command.contains("--no-install"), command.toString());
+            assertTrue(command.contains("--manifest-path"), command.toString());
+        }
+        assertTrue(listAndTree.stream().anyMatch(c -> c.contains("list") && c.contains("--platform") && c.contains("linux-64")));
+        assertTrue(listAndTree.stream().anyMatch(c -> c.contains("tree") && c.contains("-p") && c.contains("win-64")));
+    }
+
+    @Test
+    void singleEnvironmentNeedsNoExternalId() throws Exception {
+        String info = "{\"environments_info\":[{\"name\":\"default\",\"platforms\":[{\"name\":\"win-64\",\"subdir\":\"win-64\"}]}]}";
+        Extraction extraction = extractor(info).extract(new File("."), ExecutableTarget.forCommand("pixi"));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(1, extraction.getCodeLocations().size());
+        assertFalse(extraction.getCodeLocations().get(0).getExternalId().isPresent());
+    }
+
+    @Test
+    void failsWhenNoEnvironments() throws Exception {
+        Extraction extraction = extractor("{\"environments_info\":[]}").extract(new File("."), ExecutableTarget.forCommand("pixi"));
+        assertFalse(extraction.isSuccess());
+    }
+
+    @Test
+    void failsWhenPixiCommandFails() throws Exception {
+        DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
+        when(runner.executeSuccessfully(any())).thenThrow(new IllegalStateException("lock file not up-to-date"));
+        PixiParser parser = new PixiParser(new Gson(), new PixiDependencyCreator(new CondaDependencyCreator(new ExternalIdFactory())));
+        PixiCliExtractor extractor = new PixiCliExtractor(runner, parser, new ExternalIdFactory(), mock(ToolVersionLogger.class));
+
+        assertFalse(extractor.extract(new File("."), ExecutableTarget.forCommand("pixi")).isSuccess());
+    }
+}
