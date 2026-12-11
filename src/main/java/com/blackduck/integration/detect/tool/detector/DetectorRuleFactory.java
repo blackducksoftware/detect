@@ -124,17 +124,19 @@ public class DetectorRuleFactory {
                 .search().defaults();
         }).allEntryPointsFallbackToNext();
 
+        // Registered before the detectors that yield to it: yielding only considers detectors already applied in the directory.
+        rules.addDetector(DetectorType.PIXI, detector -> {
+            detector.entryPoint(PixiCliDetectable.class)
+                .search().defaults();
+        });
+
         rules.addDetector(DetectorType.CONDA, detector -> {
             detector.entryPoint(CondaTreeDetectable.class)
                 .search().defaults();
             detector.entryPoint(CondaCliDetectable.class)
                     .search().defaults();
-        }).allEntryPointsFallbackToNext();
-
-        rules.addDetector(DetectorType.PIXI, detector -> {
-            detector.entryPoint(PixiCliDetectable.class)
-                .search().defaults();
-        });
+        }).allEntryPointsFallbackToNext()
+            .yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.CPAN, detector -> {
             detector.entryPoint(CpanCliDetectable.class)
@@ -266,7 +268,8 @@ public class DetectorRuleFactory {
                 .search().defaults();
             detector.entryPoint(SetupToolsBuildlessDetectable.class)
                 .search().defaults();
-         }).allEntryPointsFallbackToNext();
+         }).allEntryPointsFallbackToNext()
+            .yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.POETRY, detector -> {
             detector.entryPoint(PoetryDetectable.class)
@@ -291,7 +294,7 @@ public class DetectorRuleFactory {
                     .search().defaults();
             })
             .allEntryPointsFallbackToNext()
-            .yieldsTo(DetectorType.POETRY, DetectorType.UV, DetectorType.SETUPTOOLS);
+            .yieldsTo(DetectorType.POETRY, DetectorType.UV, DetectorType.SETUPTOOLS, DetectorType.PIXI);
 
         rules.addDetector(DetectorType.RUBYGEMS, detector -> {
             detector.entryPoint(GemlockDetectable.class)
