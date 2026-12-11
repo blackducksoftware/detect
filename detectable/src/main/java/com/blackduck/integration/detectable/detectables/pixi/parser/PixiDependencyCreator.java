@@ -1,6 +1,7 @@
 package com.blackduck.integration.detectable.detectables.pixi.parser;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import com.blackduck.integration.bdio.model.dependency.Dependency;
 import com.blackduck.integration.detectable.detectables.conda.model.CondaListElement;
@@ -13,6 +14,7 @@ import com.blackduck.integration.detectable.detectables.pixi.model.PixiListEleme
  */
 public class PixiDependencyCreator {
     private static final String PYPI_CHANNEL = "pypi";
+    private static final Pattern PYPI_SEPARATORS = Pattern.compile("[-_.]+");
 
     private final CondaDependencyCreator condaDependencyCreator;
 
@@ -36,6 +38,6 @@ public class PixiDependencyCreator {
 
     // PEP 503 normalization; pixi reports PyPI names un-normalized (e.g. charset_normalizer).
     static String normalizePypiName(String name) {
-        return name.toLowerCase(Locale.ROOT).replaceAll("[-_.]+", "-");
+        return PYPI_SEPARATORS.matcher(name.toLowerCase(Locale.ROOT)).replaceAll("-");
     }
 }

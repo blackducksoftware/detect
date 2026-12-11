@@ -18,9 +18,6 @@ public class PixiInfo {
     public static class ProjectInfo {
         @SerializedName("name")
         public String name;
-
-        @SerializedName("version")
-        public String version;
     }
 
     public static class EnvironmentInfo {
@@ -35,8 +32,5 @@ public class PixiInfo {
         // The platform name (not the subdir) is what pixi's --platform flag expects; named platforms can share a subdir.
         @SerializedName("name")
         public String name;
-
-        @SerializedName("subdir")
-        public String subdir;
     }
 }
