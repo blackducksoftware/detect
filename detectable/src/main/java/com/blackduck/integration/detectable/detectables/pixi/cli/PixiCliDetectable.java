@@ -1,0 +1,134 @@
+package com.blackduck.integration.detectable.detectables.pixi.cli;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.tomlj.TomlParseResult;
+
+import com.blackduck.integration.common.util.finder.FileFinder;
+import com.blackduck.integration.detectable.Detectable;
+import com.blackduck.integration.detectable.DetectableEnvironment;
+import com.blackduck.integration.detectable.ExecutableTarget;
+import com.blackduck.integration.detectable.ExecutableUtils;
+import com.blackduck.integration.detectable.detectable.DetectableAccuracyType;
+import com.blackduck.integration.detectable.detectable.Requirements;
+import com.blackduck.integration.detectable.detectable.annotation.DetectableInfo;
+import com.blackduck.integration.detectable.detectable.exception.DetectableException;
+import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
+import com.blackduck.integration.detectable.detectable.executable.resolver.PixiResolver;
+import com.blackduck.integration.detectable.detectable.result.DetectableResult;
+import com.blackduck.integration.detectable.detectable.result.FilesNotFoundDetectableResult;
+import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
+import com.blackduck.integration.detectable.detectable.result.SectionNotFoundDetectableResult;
+import com.blackduck.integration.detectable.detectable.util.TomlFileUtils;
+import com.blackduck.integration.detectable.detectables.pixi.PixiVersionUtils;
+import com.blackduck.integration.detectable.extraction.Extraction;
+import com.blackduck.integration.detectable.extraction.ExtractionEnvironment;
+import com.blackduck.integration.executable.ExecutableOutput;
+
+@DetectableInfo(
+    name = "Pixi CLI",
+    language = "Python",
+    forge = "Anaconda, PyPI",
+    accuracy = DetectableAccuracyType.HIGH,
+    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section. Executable: pixi 0.86.0 or later."
+)
+public class PixiCliDetectable extends Detectable {
+    public static final String MINIMUM_PIXI_VERSION = "0.86.0";
+
+    private static final String PIXI_TOML = "pixi.toml";
+    private static final String PYPROJECT_TOML = "pyproject.toml";
+    // Pixi requires one of these tables in a pyproject.toml; [tool.pixi.project] is the legacy name of [tool.pixi.workspace].
+    private static final String TOOL_PIXI_WORKSPACE_KEY = "tool.pixi.workspace";
+    private static final String TOOL_PIXI_PROJECT_KEY = "tool.pixi.project";
+
+    private final Logger logger = LoggerFactory.getLogger(this.getClass());
+    private final FileFinder fileFinder;
+    private final PixiResolver pixiResolver;
+    private final DetectableExecutableRunner executableRunner;
+    private final PixiCliExtractor pixiCliExtractor;
+
+    private ExecutableTarget pixiExe;
+
+    public PixiCliDetectable(
+        DetectableEnvironment environment,
+        FileFinder fileFinder,
+        PixiResolver pixiResolver,
+        DetectableExecutableRunner executableRunner,
+        PixiCliExtractor pixiCliExtractor
+    ) {
+        super(environment);
+        this.fileFinder = fileFinder;
+        this.pixiResolver = pixiResolver;
+        this.executableRunner = executableRunner;
+        this.pixiCliExtractor = pixiCliExtractor;
+    }
+
+    @Override
+    public DetectableResult applicable() {
+        Requirements requirements = new Requirements(fileFinder, environment);
+
+        File pixiToml = fileFinder.findFile(environment.getDirectory(), PIXI_TOML);
+        if (pixiToml != null) {
+            requirements.explainFile(pixiToml);
+            return requirements.result();
+        }
+
+        File pyprojectToml = fileFinder.findFile(environment.getDirectory(), PYPROJECT_TOML);
+        if (pyprojectToml == null) {
+            return new FilesNotFoundDetectableResult(PIXI_TOML, PYPROJECT_TOML);
+        }
+        if (!hasPixiSection(pyprojectToml)) {
+            return new SectionNotFoundDetectableResult(PYPROJECT_TOML, TOOL_PIXI_WORKSPACE_KEY + " or " + TOOL_PIXI_PROJECT_KEY);
+        }
+        requirements.explainFile(pyprojectToml);
+        return requirements.result();
+    }
+
+    @Override
+    public DetectableResult extractable() throws DetectableException {
+        Requirements requirements = new Requirements(fileFinder, environment);
+        pixiExe = requirements.executable(pixiResolver::resolvePixi, "pixi");
+        if (pixiExe == null) {
+            return requirements.result();
+        }
+
+        Optional<String> pixiVersion = detectPixiVersion(pixiExe);
+        if (!pixiVersion.isPresent() || !PixiVersionUtils.isAtLeast(pixiVersion.get(), MINIMUM_PIXI_VERSION)) {
+            return new PixiExecutableVersionMismatchResult(MINIMUM_PIXI_VERSION, pixiVersion.orElse(null));
+        }
+        logger.debug("Using pixi version {}.", pixiVersion.get());
+
+        return requirements.result();
+    }
+
+    @Override
+    public Extraction extract(ExtractionEnvironment extractionEnvironment) {
+        return pixiCliExtractor.extract(environment.getDirectory(), pixiExe);
+    }
+
+    private boolean hasPixiSection(File pyprojectToml) {
+        try {
+            TomlParseResult parseResult = TomlFileUtils.parseFile(pyprojectToml);
+            return parseResult.isTable(TOOL_PIXI_WORKSPACE_KEY) || parseResult.isTable(TOOL_PIXI_PROJECT_KEY);
+        } catch (IOException e) {
+            logger.warn("Unable to read {}: {}", pyprojectToml.getAbsolutePath(), e.getMessage());
+            return false;
+        }
+    }
+
+    private Optional<String> detectPixiVersion(ExecutableTarget pixiExecutable) {
+        try {
+            ExecutableOutput versionOutput = executableRunner.executeSuccessfully(
+                ExecutableUtils.createFromTarget(environment.getDirectory(), pixiExecutable, "--version")
+            );
+            return PixiVersionUtils.parseVersion(versionOutput.getStandardOutput());
+        } catch (Exception e) {
+            logger.debug("Unable to run 'pixi --version'.", e);
+            return Optional.empty();
+        }
+    }
+}
