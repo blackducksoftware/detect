@@ -17,6 +17,8 @@ import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeDete
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeExtractor;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
+import com.blackduck.integration.detectable.detectables.pixi.parser.PixiDependencyCreator;
+import com.blackduck.integration.detectable.detectables.pixi.parser.PixiParser;
 import com.blackduck.integration.detectable.detectables.ivy.IvyCliDetectable;
 import com.blackduck.integration.detectable.detectables.pip.inspector.parser.PipInspectorTomlParser;
 import com.blackduck.integration.detectable.detectables.rush.RushDetectable;
@@ -902,7 +904,11 @@ public class DetectableFactory {
     }
 
     private PixiCliExtractor pixiCliExtractor() {
-        return new PixiCliExtractor();
+        return new PixiCliExtractor(executableRunner, pixiParser(), externalIdFactory, toolVersionLogger);
+    }
+
+    private PixiParser pixiParser() {
+        return new PixiParser(gson, new PixiDependencyCreator(condaDependencyCreator()));
     }
 
     private CpanListParser cpanListParser() {
