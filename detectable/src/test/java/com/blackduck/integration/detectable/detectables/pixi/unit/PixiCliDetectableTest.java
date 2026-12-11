@@ -1,0 +1,127 @@
+package com.blackduck.integration.detectable.detectables.pixi.unit;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.blackduck.integration.common.util.finder.SimpleFileFinder;
+import com.blackduck.integration.detectable.DetectableEnvironment;
+import com.blackduck.integration.detectable.ExecutableTarget;
+import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
+import com.blackduck.integration.detectable.detectable.executable.resolver.PixiResolver;
+import com.blackduck.integration.detectable.detectable.result.DetectableResult;
+import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
+import com.blackduck.integration.executable.ExecutableOutput;
+
+class PixiCliDetectableTest {
+    @TempDir
+    File dir;
+
+    private PixiCliDetectable detectable(PixiResolver resolver, DetectableExecutableRunner runner) {
+        return new PixiCliDetectable(new DetectableEnvironment(dir), new SimpleFileFinder(), resolver, runner, new PixiCliExtractor());
+    }
+
+    private PixiCliDetectable detectableWithVersionOutput(String versionOutput) throws Exception {
+        PixiResolver resolver = mock(PixiResolver.class);
+        DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
+        when(resolver.resolvePixi()).thenReturn(ExecutableTarget.forCommand("pixi"));
+        when(runner.executeSuccessfully(any())).thenReturn(new ExecutableOutput(0, versionOutput, ""));
+        return detectable(resolver, runner);
+    }
+
+    private void write(String name, String content) throws IOException {
+        Files.write(new File(dir, name).toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // applicable()
+
+    @Test
+    void applicableWithPixiToml() throws Exception {
+        write("pixi.toml", "[workspace]\nname = \"x\"\n");
+        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+    }
+
+    @Test
+    void applicableWithPyprojectWorkspaceSection() throws Exception {
+        write("pyproject.toml", "[tool.pixi.workspace]\nchannels = [\"conda-forge\"]\n");
+        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+    }
+
+    @Test
+    void applicableWithPyprojectLegacyProjectSection() throws Exception {
+        write("pyproject.toml", "[tool.pixi.project]\nchannels = [\"conda-forge\"]\n");
+        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+    }
+
+    @Test
+    void notApplicableWithoutFiles() throws Exception {
+        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+    }
+
+    @Test
+    void notApplicableWhenPyprojectHasNoPixiSection() throws Exception {
+        write("pyproject.toml", "[project]\nname = \"x\"\n");
+        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+    }
+
+    // extractable()
+
+    @Test
+    void extractablePassesAtMinimumVersion() throws Exception {
+        assertTrue(detectableWithVersionOutput("pixi 0.86.0").extractable().getPassed());
+    }
+
+    @Test
+    void extractablePassesAboveMinimumVersion() throws Exception {
+        assertTrue(detectableWithVersionOutput("pixi 0.100.2").extractable().getPassed());
+    }
+
+    @Test
+    void extractableFailsBelowMinimumVersion() throws Exception {
+        DetectableResult result = detectableWithVersionOutput("pixi 0.85.9").extractable();
+        assertFalse(result.getPassed());
+        assertTrue(result instanceof PixiExecutableVersionMismatchResult);
+    }
+
+    @Test
+    void extractableFailsWhenVersionUnparsable() throws Exception {
+        DetectableResult result = detectableWithVersionOutput("garbage").extractable();
+        assertFalse(result.getPassed());
+        assertTrue(result instanceof PixiExecutableVersionMismatchResult);
+    }
+
+    @Test
+    void extractableFailsWhenVersionCommandThrows() throws Exception {
+        PixiResolver resolver = mock(PixiResolver.class);
+        DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
+        when(resolver.resolvePixi()).thenReturn(ExecutableTarget.forCommand("pixi"));
+        when(runner.executeSuccessfully(any())).thenThrow(new IllegalStateException("boom"));
+
+        DetectableResult result = detectable(resolver, runner).extractable();
+        assertFalse(result.getPassed());
+        assertTrue(result instanceof PixiExecutableVersionMismatchResult);
+    }
+
+    @Test
+    void extractableFailsWhenExecutableNotFound() throws Exception {
+        PixiResolver resolver = mock(PixiResolver.class);
+        DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
+        when(resolver.resolvePixi()).thenReturn(null);
+
+        DetectableResult result = detectable(resolver, runner).extractable();
+        assertFalse(result.getPassed());
+        assertFalse(result instanceof PixiExecutableVersionMismatchResult);
+    }
+}
