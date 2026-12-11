@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.blackduck.integration.bdio.graph.DependencyGraphUtil;
+import com.blackduck.integration.bdio.graph.DependencyGraph;
 import com.blackduck.integration.bdio.graph.ProjectDependencyGraph;
 import com.blackduck.integration.bdio.model.dependency.Dependency;
 import com.blackduck.integration.bdio.model.dependency.ProjectDependency;
@@ -31,10 +32,14 @@ public class FullAggregateGraphCreator {
         ProjectDependency projectDependency = new ProjectDependency(projectExternalId);
         ProjectDependencyGraph aggregateDependencyGraph = new ProjectDependencyGraph(projectDependency);
 
+        // Same npm component with different dependencies in different code locations: keep them apart. Other graphs come back unchanged.
+        List<DependencyGraph> graphs = NpmVariantSplitter.graphsWithVariants(codeLocations);
+
+        int index = 0;
         for (DetectCodeLocation detectCodeLocation : codeLocations) {
             Dependency codeLocationDependency = createAggregateNode(sourcePath, detectCodeLocation);
             aggregateDependencyGraph.addDirectDependency(codeLocationDependency);
-            DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, detectCodeLocation.getDependencyGraph());
+            DependencyGraphUtil.copyDirectDependenciesToParent(aggregateDependencyGraph, codeLocationDependency, graphs.get(index++));
         }
 
         return aggregateDependencyGraph;
