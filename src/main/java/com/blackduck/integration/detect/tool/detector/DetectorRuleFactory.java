@@ -13,6 +13,7 @@ import com.blackduck.integration.detectable.detectables.conan.cli.Conan2CliDetec
 import com.blackduck.integration.detectable.detectables.conan.lockfile.ConanLockfileDetectable;
 import com.blackduck.integration.detectable.detectables.conda.cli.CondaCliDetectable;
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeDetectable;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.cpan.CpanCliDetectable;
 import com.blackduck.integration.detectable.detectables.cran.PackratLockDetectable;
 import com.blackduck.integration.detectable.detectables.dart.pubdep.DartPubDepDetectable;
@@ -129,6 +130,11 @@ public class DetectorRuleFactory {
             detector.entryPoint(CondaCliDetectable.class)
                     .search().defaults();
         }).allEntryPointsFallbackToNext();
+
+        rules.addDetector(DetectorType.PIXI, detector -> {
+            detector.entryPoint(PixiCliDetectable.class)
+                .search().defaults();
+        });
 
         rules.addDetector(DetectorType.CPAN, detector -> {
             detector.entryPoint(CpanCliDetectable.class)
