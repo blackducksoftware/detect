@@ -15,6 +15,8 @@ import com.blackduck.integration.detectable.detectables.cargo.transform.CargoDep
 import com.blackduck.integration.detectable.detectables.conda.parser.CondaTreeParser;
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeDetectable;
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeExtractor;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
 import com.blackduck.integration.detectable.detectables.ivy.IvyCliDetectable;
 import com.blackduck.integration.detectable.detectables.pip.inspector.parser.PipInspectorTomlParser;
 import com.blackduck.integration.detectable.detectables.rush.RushDetectable;
@@ -436,6 +438,10 @@ public class DetectableFactory {
 
     public CondaTreeDetectable createCondaTreeDetectable(DetectableEnvironment environment, CondaTreeResolver condaTreeResolver, CondaResolver condaResolver, CondaCliDetectableOptions condaCliDetectableOptions) {
         return new CondaTreeDetectable(environment, fileFinder, condaTreeResolver, condaResolver, condaTreeExtractor(), condaCliDetectableOptions);
+    }
+
+    public PixiCliDetectable createPixiCliDetectable(DetectableEnvironment environment, PixiResolver pixiResolver) {
+        return new PixiCliDetectable(environment, fileFinder, pixiResolver, executableRunner, pixiCliExtractor());
     }
 
     public CpanCliDetectable createCpanCliDetectable(DetectableEnvironment environment, CpanResolver cpanResolver, CpanmResolver cpanmResolver) {
@@ -893,6 +899,10 @@ public class DetectableFactory {
 
     private CondaTreeParser condaTreeParser() {
         return new CondaTreeParser(condaDependencyCreator());
+    }
+
+    private PixiCliExtractor pixiCliExtractor() {
+        return new PixiCliExtractor();
     }
 
     private CpanListParser cpanListParser() {
