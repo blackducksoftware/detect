@@ -20,6 +20,7 @@ import com.blackduck.integration.detectable.detectable.exception.DetectableExcep
 import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
 import com.blackduck.integration.detectable.detectable.executable.resolver.PixiResolver;
 import com.blackduck.integration.detectable.detectable.result.DetectableResult;
+import com.blackduck.integration.detectable.detectable.result.FileNotFoundDetectableResult;
 import com.blackduck.integration.detectable.detectable.result.FilesNotFoundDetectableResult;
 import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
 import com.blackduck.integration.detectable.detectable.result.SectionNotFoundDetectableResult;
@@ -34,13 +35,14 @@ import com.blackduck.integration.executable.ExecutableOutput;
     language = "Python",
     forge = "Anaconda, PyPI",
     accuracy = DetectableAccuracyType.HIGH,
-    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section. Executable: pixi 0.86.0 or later."
+    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock. Executable: pixi 0.86.0 or later."
 )
 public class PixiCliDetectable extends Detectable {
     public static final String MINIMUM_PIXI_VERSION = "0.86.0";
 
     private static final String PIXI_TOML = "pixi.toml";
     private static final String PYPROJECT_TOML = "pyproject.toml";
+    private static final String PIXI_LOCK = "pixi.lock";
     // Pixi requires one of these tables in a pyproject.toml; [tool.pixi.project] is the legacy name of [tool.pixi.workspace].
     private static final String TOOL_PIXI_WORKSPACE_KEY = "tool.pixi.workspace";
     private static final String TOOL_PIXI_PROJECT_KEY = "tool.pixi.project";
@@ -74,17 +76,29 @@ public class PixiCliDetectable extends Detectable {
         File pixiToml = fileFinder.findFile(environment.getDirectory(), PIXI_TOML);
         if (pixiToml != null) {
             requirements.explainFile(pixiToml);
-            return requirements.result();
+        } else {
+            File pyprojectToml = fileFinder.findFile(environment.getDirectory(), PYPROJECT_TOML);
+            if (pyprojectToml == null) {
+                return new FilesNotFoundDetectableResult(PIXI_TOML, PYPROJECT_TOML);
+            }
+            if (!hasPixiSection(pyprojectToml)) {
+                return new SectionNotFoundDetectableResult(PYPROJECT_TOML, TOOL_PIXI_WORKSPACE_KEY + " or " + TOOL_PIXI_PROJECT_KEY);
+            }
+            requirements.explainFile(pyprojectToml);
         }
 
-        File pyprojectToml = fileFinder.findFile(environment.getDirectory(), PYPROJECT_TOML);
-        if (pyprojectToml == null) {
-            return new FilesNotFoundDetectableResult(PIXI_TOML, PYPROJECT_TOML);
+        // 'pixi list' and 'pixi tree' read the lock file and, being run with --locked, never create or update it.
+        File pixiLock = fileFinder.findFile(environment.getDirectory(), PIXI_LOCK);
+        if (pixiLock == null) {
+            logger.debug(
+                "Found a Pixi manifest in {} but no {}. Pixi CLI detector is not applicable; run 'pixi lock' to generate it.",
+                environment.getDirectory().getAbsolutePath(),
+                PIXI_LOCK
+            );
+            return new FileNotFoundDetectableResult(PIXI_LOCK);
         }
-        if (!hasPixiSection(pyprojectToml)) {
-            return new SectionNotFoundDetectableResult(PYPROJECT_TOML, TOOL_PIXI_WORKSPACE_KEY + " or " + TOOL_PIXI_PROJECT_KEY);
-        }
-        requirements.explainFile(pyprojectToml);
+        logger.debug("Found {} in {}.", PIXI_LOCK, environment.getDirectory().getAbsolutePath());
+        requirements.explainFile(pixiLock);
         return requirements.result();
     }
 
