@@ -33,3 +33,4 @@
 ### Dependency Updates
 
 * Updated Guava to version 33.8.0.
+* Updated Jackson libraries to version 2.23.1.
