@@ -33,3 +33,5 @@
 ### Dependency Updates
 
 * Updated Guava to version 33.8.0.
+* Updated Jackson libraries to version 2.23.1.
+* Updated Apache Tika library to version 3.4.0.
