@@ -41,5 +41,7 @@ public class PackageLockPackage {
     
     public Boolean optional;
 
+    public Boolean devOptional;
+
     public Boolean extraneous;
 }

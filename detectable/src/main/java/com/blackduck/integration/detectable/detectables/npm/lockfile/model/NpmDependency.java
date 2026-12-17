@@ -14,12 +14,18 @@ public class NpmDependency extends Dependency {
     private final boolean devDependency;
     private final boolean peerDependency;
     private final boolean optionalDependency;
-    
-    public NpmDependency(String name, String version, ExternalId externalId, boolean devDependency, boolean peerDependency, boolean optionalDependency) {
+    private final boolean devOptionalDependency;
+
+    public NpmDependency(String name, String version, ExternalId externalId, boolean devDependency, boolean peerDependency, boolean optionalDependency, boolean devOptionalDependency) {
         super(name, version, externalId);
         this.devDependency = devDependency;
         this.peerDependency = peerDependency;
         this.optionalDependency = optionalDependency;
+        this.devOptionalDependency = devOptionalDependency;
+    }
+
+    public NpmDependency(String name, String version, ExternalId externalId, boolean devDependency, boolean peerDependency, boolean optionalDependency) {
+        this(name, version, externalId, devDependency, peerDependency, optionalDependency, false);
     }
 
     public NpmDependency(String name, String version, boolean devDependency, boolean peerDependency, boolean optionalDependency) {
@@ -27,6 +33,7 @@ public class NpmDependency extends Dependency {
         this.devDependency = devDependency;
         this.peerDependency = peerDependency;
         this.optionalDependency = optionalDependency;
+        this.devOptionalDependency = false;
     }
 
     private NpmDependency parent;
@@ -67,5 +74,9 @@ public class NpmDependency extends Dependency {
     
     public boolean isOptionalDependency() {
         return optionalDependency;
+    }
+
+    public boolean isDevOptionalDependency() {
+        return devOptionalDependency;
     }
 }

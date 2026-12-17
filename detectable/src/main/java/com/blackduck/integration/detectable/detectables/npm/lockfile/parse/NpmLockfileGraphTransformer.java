@@ -156,7 +156,8 @@ public class NpmLockfileGraphTransformer {
             NpmDependency workspaceDependency = lookupDependency(required.getName(), npmDependency, npmProject, externalDependencies);
 
             if (workspaceDependency != null) {
-                if ((workspaceDependency.isDevDependency() && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.DEV))
+                if (isExcludedAsDevOptional(workspaceDependency)
+                        || (workspaceDependency.isDevDependency() && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.DEV))
                         || (workspaceDependency.isPeerDependency() && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.PEER))
                         || (workspaceDependency.isOptionalDependency() && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.OPTIONAL))) {
                     continue;
@@ -200,10 +201,38 @@ public class NpmLockfileGraphTransformer {
         return null;
     }
 
+    // npm flags a package devOptional when it is needed only by dev dependencies and optional dependencies.
+    // It is omitted only when BOTH are omitted, matching npm ci --omit=dev --omit=optional.
+    private boolean isExcludedAsDevOptional(NpmDependency dependency) {
+        return dependency.isDevOptionalDependency()
+            && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.DEV)
+            && npmDependencyTypeFilter.shouldExclude(NpmDependencyType.OPTIONAL);
+    }
+
     private boolean shouldIncludeDependency(NpmDependency packageLockDependency) {
-        return !packageLockDependency.getName().contains("@rush-temp") && ((!packageLockDependency.isDevDependency() && !packageLockDependency.isPeerDependency() && !packageLockDependency.isOptionalDependency()) // If the type is not dev or peer, we always want to include it.
+        if (packageLockDependency.getName().contains("@rush-temp")) {
+            return false;
+        }
+        // devOptional is never combined with dev or optional, so without its own handling it would look like
+        // a package with no flags, which is always included.
+        if (packageLockDependency.isDevOptionalDependency()) {
+            return shouldIncludeDevOptionalDependency(packageLockDependency);
+        }
+        return shouldIncludeByDependencyType(packageLockDependency);
+    }
+
+    private boolean shouldIncludeDevOptionalDependency(NpmDependency packageLockDependency) {
+        if (isExcludedAsDevOptional(packageLockDependency)) {
+            return false;
+        }
+        // A devOptional package can also be flagged peer, in which case PEER must not be excluded.
+        return !packageLockDependency.isPeerDependency() || npmDependencyTypeFilter.shouldInclude(NpmDependencyType.PEER);
+    }
+
+    private boolean shouldIncludeByDependencyType(NpmDependency packageLockDependency) {
+        return (!packageLockDependency.isDevDependency() && !packageLockDependency.isPeerDependency() && !packageLockDependency.isOptionalDependency()) // If the type is not dev or peer, we always want to include it.
             || (packageLockDependency.isDevDependency() && npmDependencyTypeFilter.shouldInclude(NpmDependencyType.DEV))
             || (packageLockDependency.isPeerDependency() && npmDependencyTypeFilter.shouldInclude(NpmDependencyType.PEER))
-            || (packageLockDependency.isOptionalDependency() && npmDependencyTypeFilter.shouldInclude(NpmDependencyType.OPTIONAL)));
+            || (packageLockDependency.isOptionalDependency() && npmDependencyTypeFilter.shouldInclude(NpmDependencyType.OPTIONAL));
     }
 }
