@@ -18,7 +18,7 @@ import com.blackduck.integration.detectable.functional.DetectableFunctionalTest;
 import com.blackduck.integration.detectable.util.graph.NameVersionGraphAssert;
 
 /**
- * IDETECT-5353: Yarn 1 has no "resolution:", so a npm alias is reported as the real package named in its "resolved" URL.
+ * Yarn 1 has no "resolution:", so a npm alias is reported as the real package named in its "resolved" URL.
  */
 public class YarnLockV1AliasResolutionTest extends DetectableFunctionalTest {
 
