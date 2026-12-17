@@ -57,10 +57,10 @@ public class YarnLockResolutionParser {
         return alias ? parseResolvedIdentity(entry.getResolved(), entry.getVersion()) : Optional.empty();
     }
 
-    // "alias@npm:real@1.0.0" or "@scope/alias@npm:@scope/real@1.0.0", but not a plain "name@npm:^1.0.0"
+    // "alias@npm:real@1.0.0", "alias@npm:real" or "@scope/alias@npm:@scope/real", with or without a range after the real name
     private static boolean isAliasDescriptor(String descriptor) {
         int marker = descriptor.indexOf(NPM_ALIAS_MARKER, 1);
-        return marker > 0 && descriptor.indexOf('@', marker + NPM_ALIAS_MARKER.length() + 1) > 0;
+        return marker > 0 && descriptor.length() > marker + NPM_ALIAS_MARKER.length();
     }
 
     public Optional<NameVersion> forEntry(YarnLockEntry entry) {
