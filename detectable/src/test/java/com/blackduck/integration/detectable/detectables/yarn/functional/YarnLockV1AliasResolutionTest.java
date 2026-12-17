@@ -43,6 +43,11 @@ public class YarnLockV1AliasResolutionTest extends DetectableFunctionalTest {
             "  version \"3.0.23\"",
             "  resolved \"https://registry.yarnpkg.com/@types/react-select/-/react-select-3.0.23.tgz#67fa25e3\"",
             "",
+            // header without quotes: the trailing ':' must not become part of the descriptor
+            "unquoted-alias@npm:ms@2.1.3:",
+            "  version \"2.1.3\"",
+            "  resolved \"https://registry.yarnpkg.com/ms/-/ms-2.1.3.tgz#574c8138\"",
+            "",
             "emoji-regex@^8.0.0:",
             "  version \"8.0.0\"",
             "  resolved \"https://registry.yarnpkg.com/emoji-regex/-/emoji-regex-8.0.0.tgz#e818fd69\"",
@@ -60,6 +65,7 @@ public class YarnLockV1AliasResolutionTest extends DetectableFunctionalTest {
             "  \"dependencies\": {",
             "    \"string-width-alias\": \"npm:string-width@4.2.3\",",
             "    \"scoped-alias\": \"npm:@types/react-select@3.0.23\",",
+            "    \"unquoted-alias\": \"npm:ms@2.1.3\",",
             "    \"left-pad\": \"1.3.0\"",
             "  }",
             "}"
@@ -86,6 +92,9 @@ public class YarnLockV1AliasResolutionTest extends DetectableFunctionalTest {
         graphAssert.hasRootDependency("string-width", "4.2.3");
         graphAssert.hasParentChildRelationship("string-width", "4.2.3", "emoji-regex", "8.0.0");
         graphAssert.hasRootDependency("@types/react-select", "3.0.23");
+
+        graphAssert.hasNoDependency("unquoted-alias", "2.1.3");
+        graphAssert.hasRootDependency("ms", "2.1.3");
 
         // an ordinary Yarn 1 entry is unchanged
         graphAssert.hasRootDependency("left-pad", "1.3.0");
