@@ -1,5 +1,8 @@
 package com.blackduck.integration.detectable.detectables.yarn.parse;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -100,9 +103,18 @@ public class YarnLockResolutionParser {
         if (protocolAndRest.startsWith(PATCH_PROTOCOL)) {
             // the patched package is the locator before '#', percent-encoded: "ms@npm%3A2.1.3#./x.patch" -> "ms@npm:2.1.3"
             String patched = StringUtils.substringBefore(protocolAndRest.substring(PATCH_PROTOCOL.length()), "#");
-            return parseRegistryIdentity(patched.replace("%3A", ":").replace("%40", "@").replace("%2F", "/"), entryVersion);
+            return percentDecode(patched).flatMap(decoded -> parseRegistryIdentity(decoded, entryVersion));
         }
         return Optional.empty();
+    }
+
+    // One level of decoding; a patch on a patch is encoded once more per level, so the recursion decodes the rest. '+' is literal here.
+    private static Optional<String> percentDecode(String value) {
+        try {
+            return Optional.of(URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name()));
+        } catch (UnsupportedEncodingException | IllegalArgumentException e) {
+            return Optional.empty(); // malformed escape sequence
+        }
     }
 
     /**

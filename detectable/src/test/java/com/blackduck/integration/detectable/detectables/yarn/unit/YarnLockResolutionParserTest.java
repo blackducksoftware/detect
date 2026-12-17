@@ -19,6 +19,17 @@ public class YarnLockResolutionParserTest {
     }
 
     @Test
+    void nestedPatchResolutionNamesThePatchedPackage() {
+        // a patch applied on top of another patch: the inner locator is percent-encoded again ("%253A" is an encoded "%3A")
+        assertIdentity("pkg/1.0.0", "pkg@patch:pkg@patch%3Apkg@npm%253A1.0.0%23./inner.patch%3A%3Aversion=1.0.0&hash=abc#./outer.patch::version=1.0.0&hash=def", "1.0.0");
+    }
+
+    @Test
+    void patchResolutionKeepsLiteralPlusInTheLocator() {
+        assertIdentity("pkg/1.0.0+build", "pkg@patch:pkg@npm%3A1.0.0+build#./p.patch::version=1.0.0+build&hash=abc", "1.0.0+build");
+    }
+
+    @Test
     void nonRegistryOrMalformedResolutionsHaveNoIdentity() {
         assertIdentity(null, "file-dep@file:../../vendor/file-dep::locator=root%40workspace%3A.", "1.0.0");
         assertIdentity(null, "protocol-parent@workspace:packages/protocol-parent", "0.0.0-use.local");
