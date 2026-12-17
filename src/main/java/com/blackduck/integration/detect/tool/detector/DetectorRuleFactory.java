@@ -13,6 +13,7 @@ import com.blackduck.integration.detectable.detectables.conan.cli.Conan2CliDetec
 import com.blackduck.integration.detectable.detectables.conan.lockfile.ConanLockfileDetectable;
 import com.blackduck.integration.detectable.detectables.conda.cli.CondaCliDetectable;
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeDetectable;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.cpan.CpanCliDetectable;
 import com.blackduck.integration.detectable.detectables.cran.PackratLockDetectable;
 import com.blackduck.integration.detectable.detectables.dart.pubdep.DartPubDepDetectable;
@@ -123,12 +124,19 @@ public class DetectorRuleFactory {
                 .search().defaults();
         }).allEntryPointsFallbackToNext();
 
+        // Registered before the detectors that yield to it: yielding only considers detectors already applied in the directory.
+        rules.addDetector(DetectorType.PIXI, detector -> {
+            detector.entryPoint(PixiCliDetectable.class)
+                .search().defaults();
+        });
+
         rules.addDetector(DetectorType.CONDA, detector -> {
             detector.entryPoint(CondaTreeDetectable.class)
                 .search().defaults();
             detector.entryPoint(CondaCliDetectable.class)
                     .search().defaults();
-        }).allEntryPointsFallbackToNext();
+        }).allEntryPointsFallbackToNext()
+            .yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.CPAN, detector -> {
             detector.entryPoint(CpanCliDetectable.class)
@@ -260,7 +268,8 @@ public class DetectorRuleFactory {
                 .search().defaults();
             detector.entryPoint(SetupToolsBuildlessDetectable.class)
                 .search().defaults();
-         }).allEntryPointsFallbackToNext();
+         }).allEntryPointsFallbackToNext()
+            .yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.POETRY, detector -> {
             detector.entryPoint(PoetryDetectable.class)
@@ -285,7 +294,7 @@ public class DetectorRuleFactory {
                     .search().defaults();
             })
             .allEntryPointsFallbackToNext()
-            .yieldsTo(DetectorType.POETRY, DetectorType.UV, DetectorType.SETUPTOOLS);
+            .yieldsTo(DetectorType.POETRY, DetectorType.UV, DetectorType.SETUPTOOLS, DetectorType.PIXI);
 
         rules.addDetector(DetectorType.RUBYGEMS, detector -> {
             detector.entryPoint(GemlockDetectable.class)
