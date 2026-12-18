@@ -36,11 +36,8 @@ import com.blackduck.integration.detector.finder.DirectoryFindResult;
 import com.blackduck.integration.detector.rule.DetectorRuleSet;
 
 /**
- * Used only when detect.nuget.solution.filter.path is set. The filter limits the NuGet Inspector to the source directory, so the
- * NuGet Project Inspector fallback would only ever see that one directory. If the filtered run does not succeed, NuGet is evaluated
- * a second time with the NuGet Inspector switched off, so that the NuGet Project Inspector is applied where it would have been had the
- * NuGet Inspector failed without a solution filter. The failed filter run is reported in each directory the Project Inspector ran in,
- * as the failed NuGet Inspector run would be without a solution filter.
+ * Runs filtered NuGet inspection at the search root. If it does not succeed, only NuGet is evaluated
+ * again so Project Inspector can run in applicable directories without repeating other detectors.
  */
 public class NugetSolutionFilterDirectoryEvaluator extends DirectoryEvaluator {
     private static final String NUGET_SOLUTION_INSPECTOR_NAME = nameOf(NugetSolutionDetectable.class);
@@ -121,6 +118,7 @@ public class NugetSolutionFilterDirectoryEvaluator extends DirectoryEvaluator {
         return new DirectoryEvaluation(directory.getDirectory(), directory.getDepth(), evaluations, children);
     }
 
+    /** Includes the root filter attempt in the directory's report to explain why Project Inspector was attempted there. */
     private DetectorRuleEvaluation withFilterRun(EntryPointFoundResult filterRun, DetectorRuleEvaluation fallback) {
         List<DetectableEvaluationResult> evaluated = new ArrayList<>(filterRun.getEntryPointEvaluation().getEvaluatedDetectables());
         evaluated.addAll(fallback.getFoundEntryPoint().get().getEntryPointEvaluation().getEvaluatedDetectables());

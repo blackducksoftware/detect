@@ -275,7 +275,6 @@ class NugetInspectorFallbackTest {
             .includedModules(Collections.emptyList())
             .nugetExcludedDependencyTypes(Collections.emptySet())
             .solutionFilterPath(filterEnabled ? solutionFilter : null)
-            .sourceDirectory(sourceDirectory.toFile())
             .build();
     }
 
@@ -310,7 +309,7 @@ class NugetInspectorFallbackTest {
             new DetectableExclusionEvaluator(excludedDetectables)
         );
         return evaluator.evaluate(
-            new DetectableEnvironment(directory.toFile()),
+            new DetectableEnvironment(directory.toFile(), depth),
             new SearchEnvironment(depth, Collections.emptySet(), depth == 0 ? Collections.emptySet() : Collections.singleton(DetectorType.NUGET), Collections.emptySet()),
             nugetRule,
             () -> new ExtractionEnvironment(sourceDirectory.resolve("output").toFile())

@@ -360,6 +360,7 @@ public class DetectableOptionFactory {
         return new YarnLockOptions(yarnDependencyTypeFilter, excludedWorkspaces, includedWorkspaces, yarnIgnoreAllWorkspacesMode);
     }
 
+    /** Builds scan-wide NuGet Inspector options. The detector search supplies the position of each directory visit separately. */
     public NugetInspectorOptions createNugetInspectorOptions() {
         Boolean ignoreFailures = detectConfiguration.getValue(DetectProperties.DETECT_NUGET_IGNORE_FAILURE);
         List<String> excludedModules = detectConfiguration.getValue(DetectProperties.DETECT_NUGET_EXCLUDED_MODULES);
@@ -388,7 +389,6 @@ public class DetectableOptionFactory {
                 .inspectedFilesInfoPath(relevantDetectorsAndFilesInfoPath)
                 .nugetInspectorPath(nugetInspectorPathFile)
                 .solutionFilterPath(solutionFilterPath)
-                .sourceDirectory(directoryManager.getSourceDirectory())
                 .build();
     }
 

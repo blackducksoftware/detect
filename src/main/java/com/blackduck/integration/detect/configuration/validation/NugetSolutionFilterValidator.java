@@ -12,6 +12,10 @@ import com.blackduck.integration.detect.configuration.DetectProperties;
 import com.blackduck.integration.detect.configuration.DetectUserFriendlyException;
 import com.blackduck.integration.detect.configuration.enumeration.ExitCodeType;
 
+/**
+ * Requires a configured filter to be an existing {@code .slnf} file. Module include/exclude lists
+ * cannot be combined with it because the filter itself selects the projects to inspect.
+ */
 public class NugetSolutionFilterValidator {
     public static final String SOLUTION_FILTER_EXTENSION = ".slnf";
 

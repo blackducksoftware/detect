@@ -368,6 +368,7 @@ public class OperationRunner {
             DetectorRuleSet detectRuleSet = detectorRuleFactory.createRules(detectDetectableFactory);
             List<String> excludedDetectors = detectConfigurationFactory.getExcludedDetectors();
             DirectoryEvaluator directoryEvaluator;
+            // Filtered NuGet scans evaluate Project Inspector fallback separately so it can consider eligible subdirectories.
             if (detectConfigurationFactory.isNugetSolutionFilterConfigured()) {
                 directoryEvaluator = new NugetSolutionFilterDirectoryEvaluator(
                     searchOptions,

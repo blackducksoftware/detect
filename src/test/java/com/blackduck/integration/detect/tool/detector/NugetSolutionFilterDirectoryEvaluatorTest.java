@@ -24,6 +24,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -50,6 +52,8 @@ import com.blackduck.integration.detector.accuracy.entrypoint.DetectorRuleEvalua
 import com.blackduck.integration.detector.accuracy.search.SearchOptions;
 import com.blackduck.integration.detector.base.DetectorType;
 import com.blackduck.integration.detector.finder.DirectoryFindResult;
+import com.blackduck.integration.detector.finder.DirectoryFinder;
+import com.blackduck.integration.detector.finder.DirectoryFinderOptions;
 import com.blackduck.integration.detector.rule.DetectorRuleSet;
 
 class NugetSolutionFilterDirectoryEvaluatorTest {
@@ -72,17 +76,11 @@ class NugetSolutionFilterDirectoryEvaluatorTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        Path solutionFilter = Files.write(sourceDirectory.resolve("filtered.slnf"), "{}".getBytes(StandardCharsets.UTF_8));
-        options = new NugetInspectorOptions.Builder()
-            .excludedModules(Collections.emptyList())
-            .includedModules(Collections.emptyList())
-            .nugetExcludedDependencyTypes(Collections.emptySet())
-            .solutionFilterPath(solutionFilter)
-            .sourceDirectory(sourceDirectory.toFile())
-            .build();
+        Files.write(sourceDirectory.resolve("filtered.slnf"), "{}".getBytes(StandardCharsets.UTF_8));
+        options = filterOptions(sourceDirectory);
         when(projectResolver.resolveProjectInspector()).thenReturn(projectInspector);
         when(projectExtractor.extract(any(), anyList(), any(), any(), any())).thenReturn(Extraction.success(Collections.emptyList()));
-        when(nugetResolver.resolveNugetInspector(options)).thenReturn(nugetInspector);
+        when(nugetResolver.resolveNugetInspector(any())).thenReturn(nugetInspector);
         when(nugetExtractor.extract(anyList(), any(), any(), eq(options))).thenReturn(Extraction.failure("invalid solution filter"));
 
         DetectDetectableFactory factory = mock(DetectDetectableFactory.class);
@@ -165,6 +163,53 @@ class NugetSolutionFilterDirectoryEvaluatorTest {
         assertTrue(nugetEvaluation(evaluation.getChildren().get(0)).getNotFoundEntryPoints().size() > 0);
         assertTrue(attempts(evaluation.getChildren().get(0)).isEmpty());
         verify(projectExtractor, never()).extract(any(), anyList(), any(), any(), any());
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void doesNotInspectTheFilterAgainThroughALinkBackToTheSource() throws Exception {
+        Path root = sourceDirectory.toRealPath();
+        Files.createSymbolicLink(root.resolve("back-to-source"), root);
+
+        DirectoryEvaluation evaluation = assertSingleFilteredExtraction(root, 2);
+
+        DirectoryEvaluation alias = evaluation.getChildren().get(0);
+        assertEquals(evaluation.getDirectory(), alias.getDirectory());
+        assertTrue(attempts(alias).isEmpty());
+        assertTrue(attempts(alias.getChildren().get(0)).isEmpty());
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void inspectsTheFilterInsteadOfFallingBackWhenTheSourceIsASymlink(@TempDir Path links) throws Exception {
+        Files.createFile(sourceDirectory.resolve("full.sln"));
+        Path linkedSource = Files.createSymbolicLink(links.resolve("checkout"), sourceDirectory.toRealPath());
+
+        assertSingleFilteredExtraction(linkedSource, 0);
+    }
+
+    private DirectoryEvaluation assertSingleFilteredExtraction(Path source, int depth) throws Exception {
+        options = filterOptions(source);
+        when(nugetExtractor.extract(anyList(), any(), any(), eq(options))).thenReturn(Extraction.success(Collections.emptyList()));
+        DirectoryFindResult found = new DirectoryFinder().findDirectories(
+            source.toFile(), new DirectoryFinderOptions(File::isDirectory, depth, true), fileFinder
+        ).orElseThrow(AssertionError::new);
+
+        DirectoryEvaluation evaluation = evaluate(true, found);
+
+        assertEquals(Collections.singletonList(NUGET_INSPECTOR + ":extracted"), attempts(evaluation));
+        verify(nugetExtractor).extract(eq(Collections.singletonList(source.resolve("filtered.slnf").toFile())), any(), eq(nugetInspector), eq(options));
+        verify(projectExtractor, never()).extract(any(), anyList(), any(), any(), any());
+        return evaluation;
+    }
+
+    private static NugetInspectorOptions filterOptions(Path source) {
+        return new NugetInspectorOptions.Builder()
+            .excludedModules(Collections.emptyList())
+            .includedModules(Collections.emptyList())
+            .nugetExcludedDependencyTypes(Collections.emptySet())
+            .solutionFilterPath(source.resolve("filtered.slnf"))
+            .build();
     }
 
     @Test

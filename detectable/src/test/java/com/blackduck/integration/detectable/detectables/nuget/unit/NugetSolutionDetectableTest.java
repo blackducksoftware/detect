@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
 import com.blackduck.integration.common.util.finder.FileFinder;
+import com.blackduck.integration.common.util.finder.SimpleFileFinder;
 import com.blackduck.integration.detectable.DetectableEnvironment;
 import com.blackduck.integration.detectable.ExecutableTarget;
 import com.blackduck.integration.detectable.detectable.result.DetectableResult;
@@ -83,7 +84,7 @@ public class NugetSolutionDetectableTest {
         ExecutableTarget inspector = ExecutableTarget.forFile(new File("inspector"));
         when(nugetInspectorResolver.resolveNugetInspector(any())).thenReturn(inspector);
 
-        NugetInspectorOptions options = solutionFilterOptions(slnf, sourceDirectory.toFile());
+        NugetInspectorOptions options = solutionFilterOptions(slnf);
         DetectableEnvironment environment = new MockDetectableEnvironment(sourceDirectory.toFile());
         FileFinder fileFinder = MockFileFinder.withFileNamed("test.sln");
 
@@ -108,8 +109,8 @@ public class NugetSolutionDetectableTest {
         Path slnf = createSolutionFilter(sourceDirectory);
         Path nestedDirectory = Files.createDirectories(sourceDirectory.resolve("nested"));
 
-        NugetInspectorOptions options = solutionFilterOptions(slnf, sourceDirectory.toFile());
-        DetectableEnvironment environment = new MockDetectableEnvironment(nestedDirectory.toFile());
+        NugetInspectorOptions options = solutionFilterOptions(slnf);
+        DetectableEnvironment environment = new DetectableEnvironment(nestedDirectory.toFile(), 1);
         FileFinder fileFinder = MockFileFinder.withFileNamed("test.sln");
 
         NugetSolutionDetectable detectable = new NugetSolutionDetectable(environment, fileFinder, null, null, options);
@@ -117,17 +118,27 @@ public class NugetSolutionDetectableTest {
         assertFalse(detectable.applicable().getPassed());
     }
 
+    @Test
+    public void nestedSolutionStillAppliesWithoutAFilter(@TempDir Path sourceDirectory) throws IOException {
+        Path nested = Files.createDirectory(sourceDirectory.resolve("nested"));
+        File solution = Files.createFile(nested.resolve("full.sln")).toFile();
+        NugetSolutionDetectable detectable = new NugetSolutionDetectable(
+            new DetectableEnvironment(nested.toFile(), 1), new SimpleFileFinder(), null, null, new NugetInspectorOptions.Builder().build()
+        );
+
+        assertEquals(Collections.singletonList(solution), detectable.applicable().getRelevantFiles());
+    }
+
     private static Path createSolutionFilter(Path directory) throws IOException {
         return Files.write(directory.resolve("filtered.slnf"), "{}".getBytes());
     }
 
-    private static NugetInspectorOptions solutionFilterOptions(Path slnf, File sourceDirectory) {
+    private static NugetInspectorOptions solutionFilterOptions(Path slnf) {
         return new NugetInspectorOptions.Builder()
             .excludedModules(Collections.emptyList())
             .includedModules(Collections.emptyList())
             .nugetExcludedDependencyTypes(Collections.emptySet())
             .solutionFilterPath(slnf)
-            .sourceDirectory(sourceDirectory)
             .build();
     }
 }

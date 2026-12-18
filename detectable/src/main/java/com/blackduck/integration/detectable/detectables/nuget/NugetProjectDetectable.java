@@ -99,6 +99,7 @@ public class NugetProjectDetectable extends Detectable {
 
     @Override
     public DetectableResult applicable() {
+        // The solution filter selects the projects; discovering project files separately could include projects outside it.
         if (nugetInspectorOptions != null && nugetInspectorOptions.getSolutionFilterPath().isPresent()) {
             return new NugetSolutionFilterDetectableResult("only the projects in the solution filter are inspected, by the NuGet Solution Native Inspector.");
         }

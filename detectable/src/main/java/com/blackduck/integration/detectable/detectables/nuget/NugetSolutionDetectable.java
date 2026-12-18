@@ -74,12 +74,13 @@ public class NugetSolutionDetectable extends Detectable {
         }
     }
 
-    // The solution filter is inspected exactly once, from the source directory, so that no .sln/.slnx is scanned as a full solution
-    // (including in nested directories when detect.detector.search.continue=true).
+    /**
+     * Selects the configured {@code .slnf} as the sole NuGet Inspector target at the search root.
+     * When links are followed, a symlink can be the starting directory; a child link back to it is not another root.
+     */
     private DetectableResult applicableForSolutionFilter(Path solutionFilterPath) {
-        Optional<File> sourceDirectory = nugetInspectorOptions.getSourceDirectory();
-        if (sourceDirectory.isPresent() && !isSameDirectory(sourceDirectory.get(), environment.getDirectory())) {
-            return new NugetSolutionFilterDetectableResult("the solution filter is only inspected from the source directory " + sourceDirectory.get().getAbsolutePath() + ".");
+        if (!environment.isAtSearchRoot()) {
+            return new NugetSolutionFilterDetectableResult("the solution filter is only inspected from the source directory.");
         }
 
         File solutionFilterFile = solutionFilterPath.toFile();
@@ -88,10 +89,6 @@ public class NugetSolutionDetectable extends Detectable {
         PassedResultBuilder passedResultBuilder = new PassedResultBuilder();
         passedResultBuilder.foundFile(solutionFilterFile);
         return passedResultBuilder.build();
-    }
-
-    private static boolean isSameDirectory(File first, File second) {
-        return first.toPath().toAbsolutePath().normalize().equals(second.toPath().toAbsolutePath().normalize());
     }
 
     @Override
