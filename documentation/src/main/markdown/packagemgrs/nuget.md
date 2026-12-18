@@ -33,6 +33,21 @@ This property supports exclusion of development-only dependencies in projects th
 A project might be using a dependency purely as a development harness and you might not want to expose that to projects that will consume the package. You can use the PrivateAssets metadata to control this behavior. [detect_product_short] looks for the PrivateAssets attribute used within PackageReference tags to identify a development dependency. [detect_product_short] will ignore the contents of the tag and only observe the presence of these PrivateAssets to exclude those development related dependencies.
 For packages.config file, [detect_product_short] will look for developmentDependency tags to determine whether to include or exclude a dependency.
 
+## NuGet solution filters
+
+[detect_product_short] can scan a single solution filter (`.slnf`) file with NuGet Inspector, which analyzes only the projects listed in the filter. To do this, set [detect.nuget.solution.filter.path](../properties/detectors/nuget.md#nuget-solution-filter-path-advanced) to the path of the `.slnf` file.
+
+When this property is set:
+ * The NuGet Solution Native Inspector passes the `.slnf` file to the NuGet Inspector as the target, instead of discovering `.sln` or `.slnx` files. It inspects the filter once, at the root of the search. If symbolic links are followed, the root itself can be a link; a link back to the root does not run the filtered inspection again.
+ * NuGet Inspector does not also scan the referenced solution as a full solution, including when [detect.detector.search.continue](../properties/configuration/paths.md#detector-search-continue-advanced) is set to `true`.
+ * The NuGet Project Native Inspector does not run; see the Project Inspector fallback exception below.
+
+[detect_product_short] fails at startup if the property does not point to an existing file with a `.slnf` extension, or if it is combined with `detect.nuget.included.modules` or `detect.nuget.excluded.modules`. These checks include settings restored from a previous autonomous scan. The solution filter already defines which projects are scanned.
+
+If NuGet Inspector fails or is excluded, [detect_product_short] can fall back to NuGet Project Inspector. A warning identifies the failed or excluded inspector and explains that Project Inspector ignores NuGet-specific properties, including the solution filter. Project Inspector scans the full directory and can include projects outside the filter.
+
+<note type="tip">Restore using the solution filter (for example, `dotnet restore MySolution.slnf`) before running [detect_product_short], so that the assets for the filtered projects are available to the NuGet Inspector.</note>
+
 ## NuGet Artifacts and Base Intermediate Output Paths
 [detect_product_short] supports the ArtifactsPath and BaseIntermediateOutputPath properties provided by NuGet to customize the path in which build artifacts are stored. The default location for storing artifacts is the \obj folder under each project directory, in which XML files for the project such as csproj are present.
 
