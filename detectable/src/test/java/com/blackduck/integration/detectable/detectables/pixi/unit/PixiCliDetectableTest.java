@@ -51,51 +51,51 @@ class PixiCliDetectableTest {
     void applicableWithPixiToml() throws Exception {
         write("pixi.toml", "[workspace]\nname = \"x\"\n");
         write("pixi.lock", "version: 6\n");
-        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertTrue(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void applicableWithPyprojectWorkspaceSection() throws Exception {
         write("pyproject.toml", "[tool.pixi.workspace]\nchannels = [\"conda-forge\"]\n");
         write("pixi.lock", "version: 6\n");
-        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertTrue(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void applicableWithPyprojectLegacyProjectSection() throws Exception {
         write("pyproject.toml", "[tool.pixi.project]\nchannels = [\"conda-forge\"]\n");
         write("pixi.lock", "version: 6\n");
-        assertTrue(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertTrue(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void notApplicableWithoutFiles() throws Exception {
-        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertFalse(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void notApplicableWhenPyprojectHasNoPixiSection() throws Exception {
         write("pyproject.toml", "[project]\nname = \"x\"\n");
-        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertFalse(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void notApplicableWithManifestButNoLockFile() throws Exception {
         write("pixi.toml", "[workspace]\nname = \"x\"\n");
-        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertFalse(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     @Test
     void notApplicableWithPyprojectPixiSectionButNoLockFile() throws Exception {
         write("pyproject.toml", "[tool.pixi.workspace]\nchannels = [\"conda-forge\"]\n");
-        assertFalse(detectableWithVersionOutput("pixi 0.86.0").applicable().getPassed());
+        assertFalse(detectableWithVersionOutput("pixi 0.85.0").applicable().getPassed());
     }
 
     // extractable()
 
     @Test
     void extractablePassesAtMinimumVersion() throws Exception {
-        assertTrue(detectableWithVersionOutput("pixi 0.86.0").extractable().getPassed());
+        assertTrue(detectableWithVersionOutput("pixi 0.85.0").extractable().getPassed());
     }
 
     @Test
@@ -105,7 +105,7 @@ class PixiCliDetectableTest {
 
     @Test
     void extractableFailsBelowMinimumVersion() throws Exception {
-        DetectableResult result = detectableWithVersionOutput("pixi 0.85.9").extractable();
+        DetectableResult result = detectableWithVersionOutput("pixi 0.84.9").extractable();
         assertFalse(result.getPassed());
         assertTrue(result instanceof PixiExecutableVersionMismatchResult);
     }

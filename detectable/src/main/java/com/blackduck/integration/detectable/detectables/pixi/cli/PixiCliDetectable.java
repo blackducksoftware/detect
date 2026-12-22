@@ -35,10 +35,10 @@ import com.blackduck.integration.executable.ExecutableOutput;
     language = "Python",
     forge = "Anaconda, PyPI",
     accuracy = DetectableAccuracyType.HIGH,
-    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock. Executable: pixi 0.86.0 or later."
+    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock. Executable: pixi 0.85.0 or later."
 )
 public class PixiCliDetectable extends Detectable {
-    public static final String MINIMUM_PIXI_VERSION = "0.86.0";
+    public static final String MINIMUM_PIXI_VERSION = "0.85.0";
 
     private static final String PIXI_TOML = "pixi.toml";
     private static final String PYPROJECT_TOML = "pyproject.toml";

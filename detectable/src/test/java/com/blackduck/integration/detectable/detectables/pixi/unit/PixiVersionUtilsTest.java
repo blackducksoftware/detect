@@ -12,7 +12,7 @@ import com.blackduck.integration.detectable.detectables.pixi.PixiVersionUtils;
 class PixiVersionUtilsTest {
     @Test
     void parsesVersionFromPixiOutput() {
-        assertEquals("0.86.0", PixiVersionUtils.parseVersion("pixi 0.86.0\n").orElse(null));
+        assertEquals("0.85.0", PixiVersionUtils.parseVersion("pixi 0.85.0\n").orElse(null));
     }
 
     @Test
@@ -28,16 +28,16 @@ class PixiVersionUtilsTest {
 
     @Test
     void comparesNumerically() {
-        assertTrue(PixiVersionUtils.isAtLeast("0.86.0", "0.86.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("0.86.1", "0.86.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("0.100.0", "0.86.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("1.0.0", "0.86.0"));
-        assertFalse(PixiVersionUtils.isAtLeast("0.85.9", "0.86.0"));
-        assertFalse(PixiVersionUtils.isAtLeast("0.9.0", "0.86.0"));
+        assertTrue(PixiVersionUtils.isAtLeast("0.85.0", "0.85.0"));
+        assertTrue(PixiVersionUtils.isAtLeast("0.85.1", "0.85.0"));
+        assertTrue(PixiVersionUtils.isAtLeast("0.100.0", "0.85.0"));
+        assertTrue(PixiVersionUtils.isAtLeast("1.0.0", "0.85.0"));
+        assertFalse(PixiVersionUtils.isAtLeast("0.84.9", "0.85.0"));
+        assertFalse(PixiVersionUtils.isAtLeast("0.9.0", "0.85.0"));
     }
 
     @Test
     void rejectsMalformedVersion() {
-        assertThrows(IllegalArgumentException.class, () -> PixiVersionUtils.isAtLeast("abc", "0.86.0"));
+        assertThrows(IllegalArgumentException.class, () -> PixiVersionUtils.isAtLeast("abc", "0.85.0"));
     }
 }

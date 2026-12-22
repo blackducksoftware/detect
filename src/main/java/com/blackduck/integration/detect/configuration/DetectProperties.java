@@ -639,7 +639,7 @@ public class DetectProperties {
     public static final NullablePathProperty DETECT_PIXI_PATH =
             NullablePathProperty.newBuilder("detect.pixi.path")
                     .setInfo("Pixi Executable", DetectPropertyFromVersion.VERSION_12_3_0)
-                    .setHelp("The path to the pixi executable.", "Pixi 0.86.0 or later is required.")
+                    .setHelp("The path to the pixi executable.", "Pixi 0.85.0 or later is required.")
                     .setGroups(DetectGroup.PIXI, DetectGroup.GLOBAL)
                     .build();
 
