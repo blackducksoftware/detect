@@ -18,6 +18,7 @@ import com.blackduck.integration.detectable.ExecutableTarget;
 import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
 import com.blackduck.integration.detectable.detectables.conda.parser.CondaDependencyCreator;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.detectable.detectables.pixi.parser.PixiDependencyCreator;
 import com.blackduck.integration.detectable.detectables.pixi.parser.PixiParser;
 import com.blackduck.integration.detectable.extraction.Extraction;
@@ -51,7 +52,7 @@ class PixiCliExtractorTest {
 
     @Test
     void createsOneCodeLocationPerEnvironmentAndRunsEveryPlatformLocked() throws Exception {
-        Extraction extraction = extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"));
+        Extraction extraction = extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
 
         assertTrue(extraction.isSuccess());
         assertEquals(2, extraction.getCodeLocations().size());
@@ -72,7 +73,7 @@ class PixiCliExtractorTest {
     @Test
     void singleEnvironmentNeedsNoExternalId() throws Exception {
         String info = "{\"environments_info\":[{\"name\":\"default\",\"platforms\":[{\"name\":\"win-64\",\"subdir\":\"win-64\"}]}]}";
-        Extraction extraction = extractor(info).extract(new File("."), ExecutableTarget.forCommand("pixi"));
+        Extraction extraction = extractor(info).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
 
         assertTrue(extraction.isSuccess());
         assertEquals(1, extraction.getCodeLocations().size());
@@ -81,7 +82,7 @@ class PixiCliExtractorTest {
 
     @Test
     void failsWhenNoEnvironments() throws Exception {
-        Extraction extraction = extractor("{\"environments_info\":[]}").extract(new File("."), ExecutableTarget.forCommand("pixi"));
+        Extraction extraction = extractor("{\"environments_info\":[]}").extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
         assertFalse(extraction.isSuccess());
     }
 
@@ -92,6 +93,96 @@ class PixiCliExtractorTest {
         PixiParser parser = new PixiParser(new Gson(), new PixiDependencyCreator(new CondaDependencyCreator(new ExternalIdFactory())));
         PixiCliExtractor extractor = new PixiCliExtractor(runner, parser, new ExternalIdFactory(), mock(ToolVersionLogger.class));
 
-        assertFalse(extractor.extract(new File("."), ExecutableTarget.forCommand("pixi")).isSuccess());
+        assertFalse(extractor.extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything()).isSuccess());
+    }
+
+    private Extraction extract(PixiCliOptions options) throws Exception {
+        return extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"), options);
+    }
+
+    private List<List<String>> listAndTreeCommands() {
+        return new ArrayList<>(commands.subList(1, commands.size()));
+    }
+
+    @Test
+    void environmentOptionScansOnlyThatEnvironment() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions("test", null));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(1, extraction.getCodeLocations().size());
+        assertFalse(extraction.getCodeLocations().get(0).getExternalId().isPresent());
+        assertEquals(2, listAndTreeCommands().size());
+        assertTrue(listAndTreeCommands().stream().allMatch(c -> c.contains("test") && !c.contains("default")));
+    }
+
+    @Test
+    void platformOptionScansOnlyThatPlatformAndSkipsEnvironmentsWithoutIt() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions(null, "linux-64"));
+
+        assertTrue(extraction.isSuccess());
+        // 'test' has no linux-64, so only 'default' remains
+        assertEquals(1, extraction.getCodeLocations().size());
+        assertEquals(2, listAndTreeCommands().size());
+        assertTrue(listAndTreeCommands().stream().allMatch(c -> c.contains("linux-64") && c.contains("default")));
+    }
+
+    @Test
+    void environmentAndPlatformOptionsCombine() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions("default", "win-64"));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(1, extraction.getCodeLocations().size());
+        assertEquals(2, listAndTreeCommands().size());
+        assertTrue(listAndTreeCommands().stream().allMatch(c -> c.contains("default") && c.contains("win-64")));
+    }
+
+    @Test
+    void platformOptionKeepsEveryEnvironmentThatHasIt() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions(null, "win-64"));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(2, extraction.getCodeLocations().size());
+        assertEquals(4, listAndTreeCommands().size());
+    }
+
+    @Test
+    void unknownEnvironmentFailsAndListsValidNames() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions("prod", null));
+
+        assertFalse(extraction.isSuccess());
+        assertTrue(extraction.getDescription().contains("'prod'"), extraction.getDescription());
+        assertTrue(extraction.getDescription().contains("detect.pixi.environment"), extraction.getDescription());
+        assertTrue(extraction.getDescription().contains("default, test"), extraction.getDescription());
+        // only 'pixi info' ran, nothing was scanned
+        assertEquals(1, commands.size());
+    }
+
+    @Test
+    void unknownPlatformFailsAndListsValidPlatforms() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions(null, "osx-arm64"));
+
+        assertFalse(extraction.isSuccess());
+        assertTrue(extraction.getDescription().contains("'osx-arm64'"), extraction.getDescription());
+        assertTrue(extraction.getDescription().contains("detect.pixi.platform"), extraction.getDescription());
+        assertTrue(extraction.getDescription().contains("win-64, linux-64"), extraction.getDescription());
+        assertEquals(1, commands.size());
+    }
+
+    @Test
+    void platformMissingFromTheChosenEnvironmentFailsAndListsThatEnvironmentsPlatforms() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions("test", "linux-64"));
+
+        assertFalse(extraction.isSuccess());
+        assertTrue(extraction.getDescription().contains("environment 'test'"), extraction.getDescription());
+        assertTrue(extraction.getDescription().contains("Valid platforms: win-64."), extraction.getDescription());
+    }
+
+    @Test
+    void blankOptionsAreTreatedAsNotSet() throws Exception {
+        Extraction extraction = extract(new PixiCliOptions("  ", ""));
+
+        assertTrue(extraction.isSuccess());
+        assertEquals(2, extraction.getCodeLocations().size());
+        assertEquals(6, listAndTreeCommands().size());
     }
 }

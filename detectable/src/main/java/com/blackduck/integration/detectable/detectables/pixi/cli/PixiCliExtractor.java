@@ -2,8 +2,11 @@ package com.blackduck.integration.detectable.detectables.pixi.cli;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -48,7 +51,7 @@ public class PixiCliExtractor {
         this.toolVersionLogger = toolVersionLogger;
     }
 
-    public Extraction extract(File sourceDirectory, ExecutableTarget pixiExe) {
+    public Extraction extract(File sourceDirectory, ExecutableTarget pixiExe, PixiCliOptions options) {
         try {
             toolVersionLogger.log(sourceDirectory, pixiExe);
             String manifestPath = sourceDirectory.getAbsolutePath();
@@ -58,20 +61,67 @@ public class PixiCliExtractor {
                 return Extraction.failure("'pixi info' reported no environments for " + manifestPath + ".");
             }
 
-            boolean multipleEnvironments = info.environments.size() > 1;
+            String requestedEnvironment = options.getEnvironment().orElse(null);
+            if (requestedEnvironment != null && info.environments.stream().noneMatch(environment -> requestedEnvironment.equals(environment.name))) {
+                return Extraction.failure(String.format(
+                    "Pixi environment '%s' (detect.pixi.environment) was not found. Valid environments: %s.",
+                    requestedEnvironment, info.environments.stream().map(environment -> environment.name).collect(Collectors.joining(", "))
+                ));
+            }
+
+            Map<String, List<String>> platformsByEnvironment = selectPlatforms(info, requestedEnvironment, options.getPlatform().orElse(null));
+            if (platformsByEnvironment.isEmpty()) {
+                return Extraction.failure(String.format(
+                    "Pixi platform '%s' (detect.pixi.platform) was not found%s. Valid platforms: %s.",
+                    options.getPlatform().orElse(null),
+                    requestedEnvironment == null ? "" : " in environment '" + requestedEnvironment + "'",
+                    validPlatforms(info, requestedEnvironment)
+                ));
+            }
+
+            boolean multipleEnvironments = platformsByEnvironment.size() > 1;
             List<CodeLocation> codeLocations = new ArrayList<>();
-            for (PixiInfo.EnvironmentInfo environment : info.environments) {
+            for (Map.Entry<String, List<String>> environment : platformsByEnvironment.entrySet()) {
                 DependencyGraph graph = new BasicDependencyGraph();
-                for (PixiInfo.PlatformInfo platform : environment.platforms) {
-                    logger.debug("Reading pixi environment '{}' for platform '{}'.", environment.name, platform.name);
-                    addPlatform(graph, sourceDirectory, pixiExe, manifestPath, environment.name, platform.name);
+                for (String platform : environment.getValue()) {
+                    logger.debug("Reading pixi environment '{}' for platform '{}'.", environment.getKey(), platform);
+                    addPlatform(graph, sourceDirectory, pixiExe, manifestPath, environment.getKey(), platform);
                 }
-                codeLocations.add(createCodeLocation(graph, info, environment.name, multipleEnvironments));
+                codeLocations.add(createCodeLocation(graph, info, environment.getKey(), multipleEnvironments));
             }
             return Extraction.success(codeLocations);
         } catch (Exception e) {
             return new Extraction.Builder().exception(e).build();
         }
+    }
+
+    // The platforms to scan per environment. With a platform requested, environments that do not target it are left out.
+    private Map<String, List<String>> selectPlatforms(PixiInfo info, String requestedEnvironment, String requestedPlatform) {
+        Map<String, List<String>> platformsByEnvironment = new LinkedHashMap<>();
+        for (PixiInfo.EnvironmentInfo environment : info.environments) {
+            if (requestedEnvironment != null && !requestedEnvironment.equals(environment.name)) {
+                continue;
+            }
+            List<String> platforms = environment.platforms.stream().map(platform -> platform.name).collect(Collectors.toList());
+            if (requestedPlatform != null) {
+                if (!platforms.contains(requestedPlatform)) {
+                    logger.debug("Pixi environment '{}' has no platform '{}', skipping it.", environment.name, requestedPlatform);
+                    continue;
+                }
+                platforms = Collections.singletonList(requestedPlatform);
+            }
+            platformsByEnvironment.put(environment.name, platforms);
+        }
+        return platformsByEnvironment;
+    }
+
+    private String validPlatforms(PixiInfo info, String requestedEnvironment) {
+        return info.environments.stream()
+            .filter(environment -> requestedEnvironment == null || requestedEnvironment.equals(environment.name))
+            .flatMap(environment -> environment.platforms.stream())
+            .map(platform -> platform.name)
+            .distinct()
+            .collect(Collectors.joining(", "));
     }
 
     private void addPlatform(DependencyGraph graph, File directory, ExecutableTarget pixiExe, String manifestPath, String environment, String platform) throws Exception {
