@@ -1,31 +1,40 @@
 package com.blackduck.integration.detectable.detectables.pixi.cli;
 
-import java.util.Optional;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Narrows what the Pixi CLI detector scans. With nothing set, every environment and every platform of the workspace is scanned.
+ * Narrows what the Pixi CLI detector scans. An empty list means no restriction, so with nothing set every environment
+ * and every platform of the workspace is scanned.
  */
 public class PixiCliOptions {
-    private final String environment;
-    private final String platform;
+    private final List<String> environments;
+    private final List<String> platforms;
 
-    public PixiCliOptions(@Nullable String environment, @Nullable String platform) {
-        this.environment = StringUtils.trimToNull(environment);
-        this.platform = StringUtils.trimToNull(platform);
+    public PixiCliOptions(List<String> environments, List<String> platforms) {
+        this.environments = clean(environments);
+        this.platforms = clean(platforms);
     }
 
     public static PixiCliOptions scanEverything() {
-        return new PixiCliOptions(null, null);
+        return new PixiCliOptions(Collections.emptyList(), Collections.emptyList());
     }
 
-    public Optional<String> getEnvironment() {
-        return Optional.ofNullable(environment);
+    public List<String> getEnvironments() {
+        return environments;
     }
 
-    public Optional<String> getPlatform() {
-        return Optional.ofNullable(platform);
+    public List<String> getPlatforms() {
+        return platforms;
+    }
+
+    private static List<String> clean(List<String> values) {
+        if (values == null) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(values.stream().map(StringUtils::trimToNull).filter(value -> value != null).distinct().collect(Collectors.toList()));
     }
 }

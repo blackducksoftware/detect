@@ -330,8 +330,8 @@ public class DetectableOptionFactory {
 
     public PixiCliOptions createPixiCliOptions() {
         return new PixiCliOptions(
-            detectConfiguration.getNullableValue(DetectProperties.DETECT_PIXI_ENVIRONMENT),
-            detectConfiguration.getNullableValue(DetectProperties.DETECT_PIXI_PLATFORM)
+            detectConfiguration.getValue(DetectProperties.DETECT_PIXI_ENVIRONMENT),
+            detectConfiguration.getValue(DetectProperties.DETECT_PIXI_PLATFORM)
         );
     }
 
