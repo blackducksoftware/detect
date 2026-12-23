@@ -161,7 +161,7 @@ public class DetectDetectableFactory {
     }
 
     public PixiCliDetectable createPixiCliDetectable(DetectableEnvironment environment) {
-        return detectableFactory.createPixiCliDetectable(environment, detectExecutableResolver);
+        return detectableFactory.createPixiCliDetectable(environment, detectExecutableResolver, detectableOptionFactory.createPixiCliOptions());
     }
 
     public CpanCliDetectable createCpanCliDetectable(DetectableEnvironment environment) {

@@ -52,6 +52,7 @@ public class PixiCliDetectable extends Detectable {
     private final PixiResolver pixiResolver;
     private final DetectableExecutableRunner executableRunner;
     private final PixiCliExtractor pixiCliExtractor;
+    private final PixiCliOptions pixiCliOptions;
 
     private ExecutableTarget pixiExe;
 
@@ -60,13 +61,15 @@ public class PixiCliDetectable extends Detectable {
         FileFinder fileFinder,
         PixiResolver pixiResolver,
         DetectableExecutableRunner executableRunner,
-        PixiCliExtractor pixiCliExtractor
+        PixiCliExtractor pixiCliExtractor,
+        PixiCliOptions pixiCliOptions
     ) {
         super(environment);
         this.fileFinder = fileFinder;
         this.pixiResolver = pixiResolver;
         this.executableRunner = executableRunner;
         this.pixiCliExtractor = pixiCliExtractor;
+        this.pixiCliOptions = pixiCliOptions;
     }
 
     @Override
@@ -121,7 +124,7 @@ public class PixiCliDetectable extends Detectable {
 
     @Override
     public Extraction extract(ExtractionEnvironment extractionEnvironment) {
-        return pixiCliExtractor.extract(environment.getDirectory(), pixiExe);
+        return pixiCliExtractor.extract(environment.getDirectory(), pixiExe, pixiCliOptions);
     }
 
     private boolean hasPixiSection(File pyprojectToml) {

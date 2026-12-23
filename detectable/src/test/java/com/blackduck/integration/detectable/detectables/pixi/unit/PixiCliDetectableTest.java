@@ -23,6 +23,7 @@ import com.blackduck.integration.detectable.detectable.result.DetectableResult;
 import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.executable.ExecutableOutput;
 
 class PixiCliDetectableTest {
@@ -30,7 +31,7 @@ class PixiCliDetectableTest {
     File dir;
 
     private PixiCliDetectable detectable(PixiResolver resolver, DetectableExecutableRunner runner) {
-        return new PixiCliDetectable(new DetectableEnvironment(dir), new SimpleFileFinder(), resolver, runner, mock(PixiCliExtractor.class));
+        return new PixiCliDetectable(new DetectableEnvironment(dir), new SimpleFileFinder(), resolver, runner, mock(PixiCliExtractor.class), PixiCliOptions.scanEverything());
     }
 
     private PixiCliDetectable detectableWithVersionOutput(String versionOutput) throws Exception {
