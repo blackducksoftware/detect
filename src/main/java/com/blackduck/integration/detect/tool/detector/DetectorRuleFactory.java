@@ -274,14 +274,15 @@ public class DetectorRuleFactory {
         rules.addDetector(DetectorType.POETRY, detector -> {
             detector.entryPoint(PoetryDetectable.class)
                 .search().defaults();
-        });
+        }).yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.UV, detector -> {
             detector.entryPoint(UVBuildDetectable.class)
                     .search().defaults();
             detector.entryPoint(UVLockFileDetectable.class)
                     .search().defaults();
-        }).allEntryPointsFallbackToNext();
+        }).allEntryPointsFallbackToNext()
+            .yieldsTo(DetectorType.PIXI);
 
         rules.addDetector(DetectorType.PIP, detector -> {
                 detector.entryPoint(PipenvDetectable.class)
