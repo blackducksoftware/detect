@@ -643,6 +643,26 @@ public class DetectProperties {
                     .setGroups(DetectGroup.PIXI, DetectGroup.GLOBAL)
                     .build();
 
+    public static final NullableStringProperty DETECT_PIXI_ENVIRONMENT =
+            NullableStringProperty.newBuilder("detect.pixi.environment")
+                    .setInfo("Pixi Environment", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setHelp(
+                        "The name of the Pixi environment to scan. If not set, all environments of the Pixi workspace are scanned.",
+                        "Detect fails with the list of valid environment names when the given environment does not exist. Can be combined with detect.pixi.platform."
+                    )
+                    .setGroups(DetectGroup.PIXI, DetectGroup.SOURCE_SCAN)
+                    .build();
+
+    public static final NullableStringProperty DETECT_PIXI_PLATFORM =
+            NullableStringProperty.newBuilder("detect.pixi.platform")
+                    .setInfo("Pixi Platform", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setHelp(
+                        "The Pixi target platform to scan, for example linux-64, osx-arm64 or win-64. If not set, all platforms of the selected environments are scanned.",
+                        "If detect.pixi.environment is not set, environments that do not target the platform are skipped. Detect fails with the list of valid platforms when none match."
+                    )
+                    .setGroups(DetectGroup.PIXI, DetectGroup.SOURCE_SCAN)
+                    .build();
+
     public static final NullablePathProperty DETECT_CARGO_PATH =
         NullablePathProperty.newBuilder("detect.cargo.path")
             .setInfo("Cargo Executable", DetectPropertyFromVersion.VERSION_10_4_0)
