@@ -62,7 +62,7 @@
                         <entry><codeph>Setuptools CLI</codeph>, <codeph>Setuptools Parse</codeph>,
                             <codeph>Poetry Lock</codeph>, <codeph>UV CLI</codeph>,
                             <codeph>UV Lock</codeph>, <codeph>Conda Tree</codeph>,
-                            <codeph>Conda CLI</codeph></entry>
+                            <codeph>Conda CLI</codeph>, <codeph>Pixi CLI</codeph></entry>
                     </row>
                     <row>
                         <entry>NuGet</entry>
