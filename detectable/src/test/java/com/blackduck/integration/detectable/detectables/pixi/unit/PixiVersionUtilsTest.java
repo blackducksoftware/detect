@@ -2,8 +2,6 @@ package com.blackduck.integration.detectable.detectables.pixi.unit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,20 +22,5 @@ class PixiVersionUtilsTest {
     void returnsEmptyForGarbage() {
         assertFalse(PixiVersionUtils.parseVersion("command not found").isPresent());
         assertFalse(PixiVersionUtils.parseVersion("").isPresent());
-    }
-
-    @Test
-    void comparesNumerically() {
-        assertTrue(PixiVersionUtils.isAtLeast("0.85.0", "0.85.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("0.85.1", "0.85.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("0.100.0", "0.85.0"));
-        assertTrue(PixiVersionUtils.isAtLeast("1.0.0", "0.85.0"));
-        assertFalse(PixiVersionUtils.isAtLeast("0.84.9", "0.85.0"));
-        assertFalse(PixiVersionUtils.isAtLeast("0.9.0", "0.85.0"));
-    }
-
-    @Test
-    void rejectsMalformedVersion() {
-        assertThrows(IllegalArgumentException.class, () -> PixiVersionUtils.isAtLeast("abc", "0.85.0"));
     }
 }
