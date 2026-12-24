@@ -15,6 +15,7 @@ import org.w3c.dom.NodeList;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -166,5 +167,24 @@ class DetectorRuleFactoryTest {
         }
 
         return detectorNames;
+    }
+
+    @Test
+    void pythonAndCondaDetectorsYieldToPixi() {
+        DetectorRuleSet detectorRuleSet = new DetectorRuleFactory().createRules(Mockito.mock(DetectDetectableFactory.class));
+
+        Set<DetectorType> yieldingToPixi = new HashSet<>();
+        for (DetectorRule rule : detectorRuleSet.getDetectorRules()) {
+            boolean everyEntryPointYields = !rule.getEntryPoints().isEmpty() && rule.getEntryPoints().stream()
+                .allMatch(entryPoint -> entryPoint.getSearchRule().getYieldsTo().contains(DetectorType.PIXI));
+            if (everyEntryPointYields) {
+                yieldingToPixi.add(rule.getDetectorType());
+            }
+        }
+
+        Set<DetectorType> expected = new HashSet<>(Arrays.asList(
+            DetectorType.CONDA, DetectorType.SETUPTOOLS, DetectorType.PIP, DetectorType.POETRY, DetectorType.UV
+        ));
+        assertEquals(expected, yieldingToPixi);
     }
 }

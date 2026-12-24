@@ -68,6 +68,7 @@ public enum DetectGroup implements Group {
     UV("uv", DETECTORS),
     RUSH("rush", DETECTORS),
     BUN("bun", DETECTORS),
+    PIXI("pixi", DETECTORS),
 
     //Additional groups (should not be used as a primary group
     BLACKDUCK("blackduck"),

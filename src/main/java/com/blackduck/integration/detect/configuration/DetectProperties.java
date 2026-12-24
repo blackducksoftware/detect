@@ -636,6 +636,33 @@ public class DetectProperties {
                     .setGroups(DetectGroup.CONDA, DetectGroup.GLOBAL)
                     .build();
 
+    public static final NullablePathProperty DETECT_PIXI_PATH =
+            NullablePathProperty.newBuilder("detect.pixi.path")
+                    .setInfo("Pixi Executable", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setHelp("The path to the pixi executable.", "Pixi 0.85.0 or later is required.")
+                    .setGroups(DetectGroup.PIXI, DetectGroup.GLOBAL)
+                    .build();
+
+    public static final CaseSensitiveStringListProperty DETECT_PIXI_ENVIRONMENT =
+            CaseSensitiveStringListProperty.newBuilder("detect.pixi.environment")
+                    .setInfo("Pixi Environments", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setHelp(
+                        "A comma-separated list of the Pixi environments to scan, for example default,test. If not set, all environments of the Pixi workspace are scanned.",
+                        "Detect fails with the list of valid environment names when an environment does not exist. Can be combined with detect.pixi.platform."
+                    )
+                    .setGroups(DetectGroup.PIXI, DetectGroup.SOURCE_SCAN)
+                    .build();
+
+    public static final CaseSensitiveStringListProperty DETECT_PIXI_PLATFORM =
+            CaseSensitiveStringListProperty.newBuilder("detect.pixi.platform")
+                    .setInfo("Pixi Platforms", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setHelp(
+                        "A comma-separated list of the Pixi target platforms to scan, for example linux-64,osx-arm64,win-64. If not set, all platforms of the selected environments are scanned.",
+                        "An environment is scanned only for the listed platforms it targets, and environments that target none of them are skipped. Detect fails with the list of valid platforms when a platform does not exist."
+                    )
+                    .setGroups(DetectGroup.PIXI, DetectGroup.SOURCE_SCAN)
+                    .build();
+
     public static final NullablePathProperty DETECT_CARGO_PATH =
         NullablePathProperty.newBuilder("detect.cargo.path")
             .setInfo("Cargo Executable", DetectPropertyFromVersion.VERSION_10_4_0)
@@ -1137,7 +1164,7 @@ public class DetectProperties {
             .setInfo("Detect Excluded Directories Defaults Disabled", DetectPropertyFromVersion.VERSION_7_0_0)
             .setHelp(
                 "If false, Detect will exclude the default list of directory names when searching for applicable detectors.",
-                "Directories excluded by default from Detector Scans: __MACOSX, bin, build, .git, .gradle, .yarn, node_modules, out, packages, target, .synopsys, .blackduck, .bridge and the following directories will be excluded from Signature Scan using the Scan CLI '--exclude' flag: .git, .gradle, gradle, node_modules, .synopsys, .blackduck, .bridge."
+                "Directories excluded by default from Detector Scans: __MACOSX, bin, build, .git, .gradle, .pixi, .yarn, node_modules, out, packages, target, .synopsys, .blackduck, .bridge and the following directories will be excluded from Signature Scan using the Scan CLI '--exclude' flag: .git, .gradle, gradle, node_modules, .synopsys, .blackduck, .bridge."
             )
             .setGroups(DetectGroup.PATHS, DetectGroup.DETECTOR, DetectGroup.GLOBAL, DetectGroup.SOURCE_SCAN)
             .setCategory(DetectCategory.Advanced)

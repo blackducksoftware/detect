@@ -22,6 +22,7 @@ import com.blackduck.integration.detectable.detectables.conan.cli.Conan1CliDetec
 import com.blackduck.integration.detectable.detectables.conan.lockfile.ConanLockfileDetectable;
 import com.blackduck.integration.detectable.detectables.conda.cli.CondaCliDetectable;
 import com.blackduck.integration.detectable.detectables.conda.tree.CondaTreeDetectable;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.cpan.CpanCliDetectable;
 import com.blackduck.integration.detectable.detectables.cran.PackratLockDetectable;
 import com.blackduck.integration.detectable.detectables.dart.pubdep.DartPubDepDetectable;
@@ -157,6 +158,10 @@ public class DetectDetectableFactory {
 
     public CondaTreeDetectable createCondaTreeDetectable(DetectableEnvironment environment) {
         return detectableFactory.createCondaTreeDetectable(environment, detectExecutableResolver, detectExecutableResolver, detectableOptionFactory.createCondaOptions());
+    }
+
+    public PixiCliDetectable createPixiCliDetectable(DetectableEnvironment environment) {
+        return detectableFactory.createPixiCliDetectable(environment, detectExecutableResolver, detectableOptionFactory.createPixiCliOptions());
     }
 
     public CpanCliDetectable createCpanCliDetectable(DetectableEnvironment environment) {

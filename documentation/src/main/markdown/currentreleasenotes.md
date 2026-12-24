@@ -22,7 +22,7 @@
 
 ### New features
 
-*  
+* Added the Pixi CLI Detector, which extracts direct and transitive Conda and PyPI dependencies from `pixi.lock` using the `pixi list` and `pixi tree` commands. The detector runs when `pixi.lock` and either `pixi.toml` or a `pyproject.toml` with a `[tool.pixi.workspace]` section are present in the project, and requires `pixi` 0.85.0 or later. For more information, see [Pixi support](packagemgrs/pixi.md).
 
 ### Resolved issues
 
