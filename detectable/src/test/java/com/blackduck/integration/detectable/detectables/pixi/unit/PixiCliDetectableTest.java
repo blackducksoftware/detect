@@ -24,7 +24,7 @@ import com.blackduck.integration.detectable.detectable.result.PixiExecutableVers
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
-import com.blackduck.integration.executable.ExecutableOutput;
+import com.blackduck.integration.detectable.util.ExecutableOutputUtil;
 
 class PixiCliDetectableTest {
     @TempDir
@@ -43,7 +43,7 @@ class PixiCliDetectableTest {
         PixiResolver resolver = mock(PixiResolver.class);
         DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
         when(resolver.resolvePixi()).thenReturn(ExecutableTarget.forCommand("pixi"));
-        when(runner.executeSuccessfully(any())).thenReturn(new ExecutableOutput(0, versionOutput, ""));
+        when(runner.executeSuccessfully(any())).thenReturn(ExecutableOutputUtil.success(versionOutput));
         return detectable(resolver, runner);
     }
 
@@ -110,6 +110,11 @@ class PixiCliDetectableTest {
     }
 
     @Test
+    void extractableIgnoresPreReleaseSuffix() throws Exception {
+        assertTrue(detectableWithVersionOutput("pixi 0.90.1-rc.1").extractable().getPassed());
+    }
+
+    @Test
     void extractableFailsBelowMinimumVersion() throws Exception {
         DetectableResult result = detectableWithVersionOutput("pixi 0.84.9").extractable();
         assertFalse(result.getPassed());
@@ -119,6 +124,13 @@ class PixiCliDetectableTest {
     @Test
     void extractableFailsWhenVersionUnparsable() throws Exception {
         DetectableResult result = detectableWithVersionOutput("garbage").extractable();
+        assertFalse(result.getPassed());
+        assertTrue(result instanceof PixiExecutableVersionMismatchResult);
+    }
+
+    @Test
+    void extractableFailsWhenVersionNotNumeric() throws Exception {
+        DetectableResult result = detectableWithVersionOutput("pixi abc").extractable();
         assertFalse(result.getPassed());
         assertTrue(result instanceof PixiExecutableVersionMismatchResult);
     }

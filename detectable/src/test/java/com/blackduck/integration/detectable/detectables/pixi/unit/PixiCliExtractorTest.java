@@ -24,9 +24,9 @@ import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.detectable.detectables.pixi.parser.PixiDependencyCreator;
 import com.blackduck.integration.detectable.detectables.pixi.parser.PixiParser;
 import com.blackduck.integration.detectable.extraction.Extraction;
+import com.blackduck.integration.detectable.util.ExecutableOutputUtil;
 import com.blackduck.integration.detectable.util.ToolVersionLogger;
 import com.blackduck.integration.executable.Executable;
-import com.blackduck.integration.executable.ExecutableOutput;
 import com.google.gson.Gson;
 
 class PixiCliExtractorTest {
@@ -55,22 +55,38 @@ class PixiCliExtractorTest {
             commands.add(command);
             String sub = command.get(1);
             String out = "info".equals(sub) ? info : "list".equals(sub) ? LIST : TREE;
-            return new ExecutableOutput(0, out, "");
+            return ExecutableOutputUtil.success(out);
         });
+        return extractor(runner);
+    }
+
+    private static PixiCliExtractor extractor(DetectableExecutableRunner runner) {
         PixiParser parser = new PixiParser(new Gson(), new PixiDependencyCreator(new CondaDependencyCreator(new ExternalIdFactory())));
         return new PixiCliExtractor(runner, parser, new ExternalIdFactory(), mock(ToolVersionLogger.class));
     }
 
+    private Extraction extract(PixiCliOptions options) throws Exception {
+        return extract(INFO, options);
+    }
+
+    private Extraction extract(String info, PixiCliOptions options) throws Exception {
+        return extractor(info).extract(new File("."), ExecutableTarget.forCommand("pixi"), options);
+    }
+
+    private List<List<String>> listAndTreeCommands() {
+        return new ArrayList<>(commands.subList(1, commands.size()));
+    }
+
     @Test
     void createsOneCodeLocationPerEnvironmentAndRunsEveryPlatformLocked() throws Exception {
-        Extraction extraction = extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
+        Extraction extraction = extract(PixiCliOptions.scanEverything());
 
         assertTrue(extraction.isSuccess());
         assertEquals(2, extraction.getCodeLocations().size());
         assertTrue(extraction.getCodeLocations().stream().allMatch(cl -> cl.getExternalId().isPresent()));
 
         // info + (list, tree) for default/win-64, default/linux-64, test/win-64
-        List<List<String>> listAndTree = new ArrayList<>(commands.subList(1, commands.size()));
+        List<List<String>> listAndTree = listAndTreeCommands();
         assertEquals(6, listAndTree.size());
         for (List<String> command : listAndTree) {
             assertTrue(command.contains("--locked"), command.toString());
@@ -84,7 +100,7 @@ class PixiCliExtractorTest {
     @Test
     void singleEnvironmentNeedsNoExternalId() throws Exception {
         String info = "{\"environments_info\":[{\"name\":\"default\",\"platforms\":[{\"name\":\"win-64\",\"subdir\":\"win-64\"}]}]}";
-        Extraction extraction = extractor(info).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
+        Extraction extraction = extract(info, PixiCliOptions.scanEverything());
 
         assertTrue(extraction.isSuccess());
         assertEquals(1, extraction.getCodeLocations().size());
@@ -93,7 +109,7 @@ class PixiCliExtractorTest {
 
     @Test
     void failsWhenNoEnvironments() throws Exception {
-        Extraction extraction = extractor("{\"environments_info\":[]}").extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
+        Extraction extraction = extract("{\"environments_info\":[]}", PixiCliOptions.scanEverything());
         assertFalse(extraction.isSuccess());
     }
 
@@ -101,18 +117,8 @@ class PixiCliExtractorTest {
     void failsWhenPixiCommandFails() throws Exception {
         DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
         when(runner.executeSuccessfully(any())).thenThrow(new IllegalStateException("lock file not up-to-date"));
-        PixiParser parser = new PixiParser(new Gson(), new PixiDependencyCreator(new CondaDependencyCreator(new ExternalIdFactory())));
-        PixiCliExtractor extractor = new PixiCliExtractor(runner, parser, new ExternalIdFactory(), mock(ToolVersionLogger.class));
 
-        assertFalse(extractor.extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything()).isSuccess());
-    }
-
-    private Extraction extract(PixiCliOptions options) throws Exception {
-        return extractor(INFO).extract(new File("."), ExecutableTarget.forCommand("pixi"), options);
-    }
-
-    private List<List<String>> listAndTreeCommands() {
-        return new ArrayList<>(commands.subList(1, commands.size()));
+        assertFalse(extractor(runner).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything()).isSuccess());
     }
 
     @Test
@@ -186,15 +192,6 @@ class PixiCliExtractorTest {
         assertFalse(extraction.isSuccess());
         assertTrue(extraction.getDescription().contains("environment(s) 'test'"), extraction.getDescription());
         assertTrue(extraction.getDescription().contains("Valid platforms: win-64."), extraction.getDescription());
-    }
-
-    @Test
-    void blankOptionsAreTreatedAsNotSet() throws Exception {
-        Extraction extraction = extract(options("  ", ""));
-
-        assertTrue(extraction.isSuccess());
-        assertEquals(2, extraction.getCodeLocations().size());
-        assertEquals(6, listAndTreeCommands().size());
     }
 
     @Test

@@ -6,9 +6,7 @@ import java.io.IOException;
 import java.util.Collections;
 
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.Assertions;
 
-import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.detectable.Detectable;
 import com.blackduck.integration.detectable.DetectableEnvironment;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
@@ -37,12 +35,7 @@ public class PixiCliSingleEnvironmentTest extends DetectableFunctionalTest {
 
     @Override
     public void assertExtraction(@NotNull Extraction extraction) {
-        Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());
-        Assertions.assertEquals(1, extraction.getCodeLocations().size());
-        // One environment: no code location id.
-        Assertions.assertFalse(extraction.getCodeLocations().get(0).getExternalId().isPresent());
-
-        GraphAssert graphAssert = new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(0).getDependencyGraph());
+        GraphAssert graphAssert = assertSingleCodeLocation(extraction);
         // pytest (noarch) and rich (PyPI) are one component across platforms.
         graphAssert.hasRootSize(6);
         graphAssert.hasRootDependency(numpy(WIN_64));

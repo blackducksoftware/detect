@@ -59,6 +59,14 @@ public class PixiCliTestHelper {
         return EXTERNAL_ID_FACTORY.createNameVersionExternalId(Forge.ANACONDA, "multi", environment);
     }
 
+    // One environment: one code location, no code location id.
+    public static GraphAssert assertSingleCodeLocation(Extraction extraction) {
+        Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());
+        Assertions.assertEquals(1, extraction.getCodeLocations().size());
+        Assertions.assertFalse(extraction.getCodeLocations().get(0).getExternalId().isPresent());
+        return new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(0).getDependencyGraph());
+    }
+
     // Two code locations, default then test.
     public static void assertCodeLocationIds(Extraction extraction) {
         Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());

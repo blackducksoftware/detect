@@ -55,8 +55,8 @@ class PixiParserTest {
             "[{\"name\":\"python\",\"version\":\"3.12.1\",\"kind\":\"conda\",\"dependencies\":["
                 + "{\"name\":\"zlib\",\"version\":\"1.3\",\"kind\":\"conda\",\"dependencies\":[]}]}]"
         );
-        assertTrue(graph.getRootDependencies().stream().map(Dependency::getExternalId).anyMatch(anaconda("python", "3.12.1-h1_0-win-64")::equals));
         ExternalId python = anaconda("python", "3.12.1-h1_0-win-64");
+        assertTrue(graph.getRootDependencies().stream().map(Dependency::getExternalId).anyMatch(python::equals));
         ExternalId zlib = anaconda("zlib", "1.3-h2_0-noarch");
         assertEquals(1, graph.getChildrenExternalIdsForParent(python).size());
         assertTrue(graph.getChildrenExternalIdsForParent(python).contains(zlib));

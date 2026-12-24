@@ -15,6 +15,7 @@ import org.w3c.dom.NodeList;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -181,7 +182,7 @@ class DetectorRuleFactoryTest {
             }
         }
 
-        Set<DetectorType> expected = new HashSet<>(java.util.Arrays.asList(
+        Set<DetectorType> expected = new HashSet<>(Arrays.asList(
             DetectorType.CONDA, DetectorType.SETUPTOOLS, DetectorType.PIP, DetectorType.POETRY, DetectorType.UV
         ));
         assertEquals(expected, yieldingToPixi);

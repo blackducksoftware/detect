@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.Assertions;
 
 import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.detectable.Detectable;
@@ -38,8 +37,7 @@ public class PixiCliPlatformListTest extends DetectableFunctionalTest {
 
     @Override
     public void assertExtraction(@NotNull Extraction extraction) {
-        Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());
-        Assertions.assertEquals(2, extraction.getCodeLocations().size());
+        assertCodeLocationIds(extraction);
 
         GraphAssert defaultGraph = new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(0).getDependencyGraph());
         defaultGraph.hasRootSize(3);

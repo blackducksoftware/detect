@@ -1,17 +1,18 @@
 package com.blackduck.integration.detectable.detectables.pixi.functional;
 
+import static com.blackduck.integration.detectable.detectables.pixi.functional.PixiCliTestHelper.PIXI_RESOLVER;
+import static com.blackduck.integration.detectable.detectables.pixi.functional.PixiCliTestHelper.assertSingleCodeLocation;
+
 import java.io.IOException;
 import java.nio.file.Paths;
 
 import org.jetbrains.annotations.NotNull;
-import org.junit.jupiter.api.Assertions;
 
 import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.bdio.model.externalid.ExternalId;
 import com.blackduck.integration.bdio.model.externalid.ExternalIdFactory;
 import com.blackduck.integration.detectable.Detectable;
 import com.blackduck.integration.detectable.DetectableEnvironment;
-import com.blackduck.integration.detectable.ExecutableTarget;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.detectable.extraction.Extraction;
 import com.blackduck.integration.detectable.functional.DetectableFunctionalTest;
@@ -103,17 +104,12 @@ public class PixiCliDetectableFunctionalTest extends DetectableFunctionalTest {
     @NotNull
     @Override
     public Detectable create(@NotNull DetectableEnvironment detectableEnvironment) {
-        return detectableFactory.createPixiCliDetectable(detectableEnvironment, () -> ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything());
+        return detectableFactory.createPixiCliDetectable(detectableEnvironment, PIXI_RESOLVER, PixiCliOptions.scanEverything());
     }
 
     @Override
     public void assertExtraction(@NotNull Extraction extraction) {
-        Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());
-        Assertions.assertEquals(1, extraction.getCodeLocations().size());
-        // One environment: no code location id.
-        Assertions.assertFalse(extraction.getCodeLocations().get(0).getExternalId().isPresent());
-
-        GraphAssert graphAssert = new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(0).getDependencyGraph());
+        GraphAssert graphAssert = assertSingleCodeLocation(extraction);
 
         // Conda ids use each package's own subdir.
         ExternalId python = conda("python", "3.12.16-hb12b558_0_cpython-win-64");
