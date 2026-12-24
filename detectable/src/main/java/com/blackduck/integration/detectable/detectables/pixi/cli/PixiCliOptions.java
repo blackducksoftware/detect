@@ -2,6 +2,7 @@ package com.blackduck.integration.detectable.detectables.pixi.cli;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +36,10 @@ public class PixiCliOptions {
         if (values == null) {
             return Collections.emptyList();
         }
-        return Collections.unmodifiableList(values.stream().map(StringUtils::trimToNull).filter(value -> value != null).distinct().collect(Collectors.toList()));
+        return values.stream()
+            .map(StringUtils::trimToNull)
+            .filter(Objects::nonNull)
+            .distinct()
+            .collect(Collectors.toUnmodifiableList());
     }
 }

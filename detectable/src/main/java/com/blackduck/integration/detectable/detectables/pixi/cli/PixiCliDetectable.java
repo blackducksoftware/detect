@@ -24,7 +24,6 @@ import com.blackduck.integration.detectable.detectable.result.FileNotFoundDetect
 import com.blackduck.integration.detectable.detectable.result.FilesNotFoundDetectableResult;
 import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
 import com.blackduck.integration.detectable.detectable.result.SectionNotFoundDetectableResult;
-import com.blackduck.integration.detectable.detectable.util.SemVerComparator;
 import com.blackduck.integration.detectable.detectable.util.TomlFileUtils;
 import com.blackduck.integration.detectable.detectables.pixi.PixiVersionUtils;
 import com.blackduck.integration.detectable.extraction.Extraction;
@@ -113,7 +112,7 @@ public class PixiCliDetectable extends Detectable {
         }
 
         Optional<String> pixiVersion = detectPixiVersion(pixiExe);
-        if (pixiVersion.isEmpty() || new SemVerComparator().compare(pixiVersion.get(), MINIMUM_PIXI_VERSION) < 0) {
+        if (!pixiVersion.isPresent() || !PixiVersionUtils.isAtLeast(pixiVersion.get(), MINIMUM_PIXI_VERSION)) {
             return new PixiExecutableVersionMismatchResult(MINIMUM_PIXI_VERSION, pixiVersion.orElse(null));
         }
         logger.debug("Using pixi version {}.", pixiVersion.get());

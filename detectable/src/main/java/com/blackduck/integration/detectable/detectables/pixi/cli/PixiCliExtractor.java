@@ -62,7 +62,7 @@ public class PixiCliExtractor {
 
             List<String> requestedEnvironments = options.getEnvironments();
             List<String> environmentNames = info.environments.stream().map(environment -> environment.name).collect(Collectors.toList());
-            List<String> unknownEnvironments = requestedEnvironments.stream().filter(requested -> !environmentNames.contains(requested)).collect(Collectors.toList());
+            List<String> unknownEnvironments = unknown(requestedEnvironments, environmentNames);
             if (!unknownEnvironments.isEmpty()) {
                 return Extraction.failure(String.format(
                     "Pixi environment(s) %s (detect.pixi.environment) not found. Valid environments: %s.",
@@ -79,7 +79,7 @@ public class PixiCliExtractor {
                 .map(platform -> platform.name)
                 .distinct()
                 .collect(Collectors.toList());
-            List<String> unknownPlatforms = requestedPlatforms.stream().filter(requested -> !validPlatforms.contains(requested)).collect(Collectors.toList());
+            List<String> unknownPlatforms = unknown(requestedPlatforms, validPlatforms);
             if (!unknownPlatforms.isEmpty()) {
                 return Extraction.failure(String.format(
                     "Pixi platform(s) %s (detect.pixi.platform) not found%s. Valid platforms: %s.",
@@ -123,6 +123,10 @@ public class PixiCliExtractor {
             platformsByEnvironment.put(environment.name, platforms);
         }
         return platformsByEnvironment;
+    }
+
+    private List<String> unknown(List<String> requested, List<String> valid) {
+        return requested.stream().filter(name -> !valid.contains(name)).collect(Collectors.toList());
     }
 
     private String quoted(List<String> names) {
