@@ -61,16 +61,24 @@ public class PixiCliExtractor {
             }
 
             List<String> requestedEnvironments = options.getEnvironments();
-            List<String> unknownEnvironments = requestedEnvironments.stream().filter(requested -> info.environments.stream().noneMatch(environment -> requested.equals(environment.name))).collect(Collectors.toList());
+            List<String> environmentNames = info.environments.stream().map(environment -> environment.name).collect(Collectors.toList());
+            List<String> unknownEnvironments = requestedEnvironments.stream().filter(requested -> !environmentNames.contains(requested)).collect(Collectors.toList());
             if (!unknownEnvironments.isEmpty()) {
                 return Extraction.failure(String.format(
                     "Pixi environment(s) %s (detect.pixi.environment) not found. Valid environments: %s.",
-                    quoted(unknownEnvironments), info.environments.stream().map(environment -> environment.name).collect(Collectors.joining(", "))
+                    quoted(unknownEnvironments), String.join(", ", environmentNames)
                 ));
             }
+            List<PixiInfo.EnvironmentInfo> selectedEnvironments = info.environments.stream()
+                .filter(environment -> requestedEnvironments.isEmpty() || requestedEnvironments.contains(environment.name))
+                .collect(Collectors.toList());
 
             List<String> requestedPlatforms = options.getPlatforms();
-            List<String> validPlatforms = validPlatforms(info, requestedEnvironments);
+            List<String> validPlatforms = selectedEnvironments.stream()
+                .flatMap(environment -> environment.platforms.stream())
+                .map(platform -> platform.name)
+                .distinct()
+                .collect(Collectors.toList());
             List<String> unknownPlatforms = requestedPlatforms.stream().filter(requested -> !validPlatforms.contains(requested)).collect(Collectors.toList());
             if (!unknownPlatforms.isEmpty()) {
                 return Extraction.failure(String.format(
@@ -81,9 +89,10 @@ public class PixiCliExtractor {
                 ));
             }
 
-            Map<String, List<String>> platformsByEnvironment = selectPlatforms(info, requestedEnvironments, requestedPlatforms);
+            Map<String, List<String>> platformsByEnvironment = selectPlatforms(selectedEnvironments, requestedPlatforms);
 
             boolean multipleEnvironments = platformsByEnvironment.size() > 1;
+            String projectName = info.projectInfo != null && StringUtils.isNotBlank(info.projectInfo.name) ? info.projectInfo.name : "pixi";
             List<CodeLocation> codeLocations = new ArrayList<>();
             for (Map.Entry<String, List<String>> environment : platformsByEnvironment.entrySet()) {
                 DependencyGraph graph = new BasicDependencyGraph();
@@ -91,7 +100,7 @@ public class PixiCliExtractor {
                     logger.debug("Reading pixi environment '{}' for platform '{}'.", environment.getKey(), platform);
                     addPlatform(graph, sourceDirectory, pixiExe, manifestPath, environment.getKey(), platform);
                 }
-                codeLocations.add(createCodeLocation(graph, info, environment.getKey(), multipleEnvironments));
+                codeLocations.add(createCodeLocation(graph, projectName, environment.getKey(), multipleEnvironments));
             }
             return Extraction.success(codeLocations);
         } catch (Exception e) {
@@ -101,12 +110,9 @@ public class PixiCliExtractor {
 
     // The platforms to scan per environment. When platforms are requested, an environment is scanned only for the ones it targets
     // and an environment that targets none of them is left out.
-    private Map<String, List<String>> selectPlatforms(PixiInfo info, List<String> requestedEnvironments, List<String> requestedPlatforms) {
+    private Map<String, List<String>> selectPlatforms(List<PixiInfo.EnvironmentInfo> environments, List<String> requestedPlatforms) {
         Map<String, List<String>> platformsByEnvironment = new LinkedHashMap<>();
-        for (PixiInfo.EnvironmentInfo environment : info.environments) {
-            if (!requestedEnvironments.isEmpty() && !requestedEnvironments.contains(environment.name)) {
-                continue;
-            }
+        for (PixiInfo.EnvironmentInfo environment : environments) {
             List<String> platforms = environment.platforms.stream().map(platform -> platform.name)
                 .filter(platform -> requestedPlatforms.isEmpty() || requestedPlatforms.contains(platform))
                 .collect(Collectors.toList());
@@ -117,16 +123,6 @@ public class PixiCliExtractor {
             platformsByEnvironment.put(environment.name, platforms);
         }
         return platformsByEnvironment;
-    }
-
-    // The platform names of the selected environments (all environments when none were requested).
-    private List<String> validPlatforms(PixiInfo info, List<String> requestedEnvironments) {
-        return info.environments.stream()
-            .filter(environment -> requestedEnvironments.isEmpty() || requestedEnvironments.contains(environment.name))
-            .flatMap(environment -> environment.platforms.stream())
-            .map(platform -> platform.name)
-            .distinct()
-            .collect(Collectors.toList());
     }
 
     private String quoted(List<String> names) {
@@ -144,11 +140,10 @@ public class PixiCliExtractor {
     }
 
     // Several code locations from one directory need distinct identities, otherwise their code location names collide.
-    private CodeLocation createCodeLocation(DependencyGraph graph, PixiInfo info, String environment, boolean multipleEnvironments) {
+    private CodeLocation createCodeLocation(DependencyGraph graph, String projectName, String environment, boolean multipleEnvironments) {
         if (!multipleEnvironments) {
             return new CodeLocation(graph);
         }
-        String projectName = info.projectInfo != null && StringUtils.isNotBlank(info.projectInfo.name) ? info.projectInfo.name : "pixi";
         ExternalId externalId = externalIdFactory.createNameVersionExternalId(Forge.ANACONDA, projectName, environment);
         return new CodeLocation(graph, externalId);
     }

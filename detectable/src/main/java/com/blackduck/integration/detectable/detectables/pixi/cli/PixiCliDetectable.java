@@ -24,6 +24,7 @@ import com.blackduck.integration.detectable.detectable.result.FileNotFoundDetect
 import com.blackduck.integration.detectable.detectable.result.FilesNotFoundDetectableResult;
 import com.blackduck.integration.detectable.detectable.result.PixiExecutableVersionMismatchResult;
 import com.blackduck.integration.detectable.detectable.result.SectionNotFoundDetectableResult;
+import com.blackduck.integration.detectable.detectable.util.SemVerComparator;
 import com.blackduck.integration.detectable.detectable.util.TomlFileUtils;
 import com.blackduck.integration.detectable.detectables.pixi.PixiVersionUtils;
 import com.blackduck.integration.detectable.extraction.Extraction;
@@ -35,7 +36,7 @@ import com.blackduck.integration.executable.ExecutableOutput;
     language = "Python",
     forge = "Anaconda, PyPI",
     accuracy = DetectableAccuracyType.HIGH,
-    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock. Executable: pixi 0.85.0 or later."
+    requirementsMarkdown = "Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock. Executable: pixi " + PixiCliDetectable.MINIMUM_PIXI_VERSION + " or later."
 )
 public class PixiCliDetectable extends Detectable {
     public static final String MINIMUM_PIXI_VERSION = "0.85.0";
@@ -91,17 +92,15 @@ public class PixiCliDetectable extends Detectable {
         }
 
         // 'pixi list' and 'pixi tree' read the lock file and, being run with --locked, never create or update it.
-        File pixiLock = fileFinder.findFile(environment.getDirectory(), PIXI_LOCK);
-        if (pixiLock == null) {
+        requirements.file(PIXI_LOCK, () -> {
             logger.debug(
                 "Found a Pixi manifest in {} but no {}. Pixi CLI detector is not applicable; run 'pixi lock' to generate it.",
                 environment.getDirectory().getAbsolutePath(),
                 PIXI_LOCK
             );
             return new FileNotFoundDetectableResult(PIXI_LOCK);
-        }
-        logger.debug("Found {} in {}.", PIXI_LOCK, environment.getDirectory().getAbsolutePath());
-        requirements.explainFile(pixiLock);
+        });
+        requirements.ifCurrentlyMet(() -> logger.debug("Found {} in {}.", PIXI_LOCK, environment.getDirectory().getAbsolutePath()));
         return requirements.result();
     }
 
@@ -114,7 +113,7 @@ public class PixiCliDetectable extends Detectable {
         }
 
         Optional<String> pixiVersion = detectPixiVersion(pixiExe);
-        if (!pixiVersion.isPresent() || !PixiVersionUtils.isAtLeast(pixiVersion.get(), MINIMUM_PIXI_VERSION)) {
+        if (pixiVersion.isEmpty() || new SemVerComparator().compare(pixiVersion.get(), MINIMUM_PIXI_VERSION) < 0) {
             return new PixiExecutableVersionMismatchResult(MINIMUM_PIXI_VERSION, pixiVersion.orElse(null));
         }
         logger.debug("Using pixi version {}.", pixiVersion.get());

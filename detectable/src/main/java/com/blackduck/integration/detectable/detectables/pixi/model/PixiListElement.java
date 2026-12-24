@@ -6,7 +6,6 @@ import com.google.gson.annotations.SerializedName;
  * One package of {@code pixi list --json}. Note that pixi calls the conda build string {@code build}.
  */
 public class PixiListElement {
-    public static final String KIND_CONDA = "conda";
     public static final String KIND_PYPI = "pypi";
 
     @SerializedName("name")
