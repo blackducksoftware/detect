@@ -843,7 +843,7 @@
 							<entry>Python</entry>
 							<entry>Anaconda, PyPI</entry>
 							<entry>
-								<p>Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section</p>
+								<p>Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock</p>
 								<p>Executable: pixi 0.85.0 or later</p>
 							</entry>
 							<entry>HIGH</entry>
