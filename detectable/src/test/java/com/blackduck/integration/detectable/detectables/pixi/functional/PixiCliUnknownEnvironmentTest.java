@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Assertions;
 
 import com.blackduck.integration.detectable.Detectable;
 import com.blackduck.integration.detectable.DetectableEnvironment;
-import com.blackduck.integration.detectable.ExecutableTarget;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.detectable.extraction.Extraction;
 import com.blackduck.integration.detectable.functional.DetectableFunctionalTest;
@@ -31,7 +30,7 @@ public class PixiCliUnknownEnvironmentTest extends DetectableFunctionalTest {
     @Override
     public Detectable create(@NotNull DetectableEnvironment detectableEnvironment) {
         PixiCliOptions options = new PixiCliOptions(Arrays.asList(DEFAULT, "prod"), Collections.emptyList());
-        return detectableFactory.createPixiCliDetectable(detectableEnvironment, () -> ExecutableTarget.forCommand("pixi"), options);
+        return detectableFactory.createPixiCliDetectable(detectableEnvironment, PIXI_RESOLVER, options);
     }
 
     @Override

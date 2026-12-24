@@ -8,10 +8,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.Assertions;
+
 import com.blackduck.integration.bdio.model.Forge;
 import com.blackduck.integration.bdio.model.externalid.ExternalId;
 import com.blackduck.integration.bdio.model.externalid.ExternalIdFactory;
+import com.blackduck.integration.detectable.ExecutableTarget;
+import com.blackduck.integration.detectable.detectable.executable.resolver.PixiResolver;
+import com.blackduck.integration.detectable.extraction.Extraction;
 import com.blackduck.integration.detectable.functional.DetectableFunctionalTest;
+import com.blackduck.integration.detectable.util.graph.GraphAssert;
 
 /**
  * Shared workspace: environments default and test, platforms win-64, linux-64 and osx-arm64. Ids are from pixi 0.86.0.
@@ -25,6 +31,8 @@ public class PixiCliTestHelper {
     public static final String OSX_ARM64 = "osx-arm64";
     public static final List<String> ALL_ENVIRONMENTS = Arrays.asList(DEFAULT, TEST);
     public static final List<String> ALL_PLATFORMS = Arrays.asList(WIN_64, LINUX_64, OSX_ARM64);
+
+    public static final PixiResolver PIXI_RESOLVER = () -> ExecutableTarget.forCommand("pixi");
 
     private static final ExternalIdFactory EXTERNAL_ID_FACTORY = new ExternalIdFactory();
     private static final Map<String, String> NUMPY_BUILDS = new HashMap<>();
@@ -49,6 +57,33 @@ public class PixiCliTestHelper {
     // Code location id when there are several environments.
     public static ExternalId codeLocationId(String environment) {
         return EXTERNAL_ID_FACTORY.createNameVersionExternalId(Forge.ANACONDA, "multi", environment);
+    }
+
+    // Two code locations, default then test.
+    public static void assertCodeLocationIds(Extraction extraction) {
+        Assertions.assertTrue(extraction.isSuccess(), extraction.getDescription());
+        Assertions.assertEquals(2, extraction.getCodeLocations().size());
+        Assertions.assertEquals(codeLocationId(DEFAULT), extraction.getCodeLocations().get(0).getExternalId().orElse(null));
+        Assertions.assertEquals(codeLocationId(TEST), extraction.getCodeLocations().get(1).getExternalId().orElse(null));
+    }
+
+    // Both environments on all three platforms.
+    public static void assertAllEnvironmentsAllPlatforms(Extraction extraction) {
+        assertCodeLocationIds(extraction);
+
+        GraphAssert defaultGraph = new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(0).getDependencyGraph());
+        defaultGraph.hasRootSize(4);
+        defaultGraph.hasRootDependency(numpy(WIN_64));
+        defaultGraph.hasRootDependency(numpy(LINUX_64));
+        defaultGraph.hasRootDependency(numpy(OSX_ARM64));
+        defaultGraph.hasRootDependency(REQUESTS);
+        defaultGraph.hasNoDependency(PYTEST);
+        defaultGraph.hasNoDependency(RICH);
+
+        GraphAssert testGraph = new GraphAssert(Forge.ANACONDA, extraction.getCodeLocations().get(1).getDependencyGraph());
+        testGraph.hasRootSize(6);
+        testGraph.hasRootDependency(PYTEST);
+        testGraph.hasRootDependency(RICH);
     }
 
     public static void addWorkspace(DetectableFunctionalTest test) throws IOException {
