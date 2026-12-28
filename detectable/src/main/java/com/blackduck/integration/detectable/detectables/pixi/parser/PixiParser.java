@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,8 +110,12 @@ public class PixiParser {
         if (element.name == null || element.version == null) {
             return false; // e.g. the local editable project: version is null
         }
-        // PyPI rows from git or path sources have a non-http url and would produce false matches as Forge.PYPI.
-        return !element.isPypi() || (element.url != null && element.url.startsWith("http"));
+        if (element.isPypi()) {
+            // PyPI rows from git or path sources have a non-http url and would produce false matches as Forge.PYPI.
+            return element.url != null && element.url.startsWith("http");
+        }
+        // A conda row needs both for its name/version-build-subdir Anaconda id.
+        return StringUtils.isNotBlank(element.build) && StringUtils.isNotBlank(element.subdir);
     }
 
     private String key(String kind, String name, String version) {
