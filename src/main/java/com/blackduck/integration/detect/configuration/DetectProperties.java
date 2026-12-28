@@ -66,6 +66,7 @@ import com.blackduck.integration.detectable.detectables.nuget.NugetDependencyTyp
 import com.blackduck.integration.detectable.detectables.packagist.PackagistDependencyType;
 import com.blackduck.integration.detectable.detectables.pear.PearDependencyType;
 import com.blackduck.integration.detectable.detectables.pipenv.parse.PipenvDependencyType;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliDetectable;
 import com.blackduck.integration.detectable.detectables.pnpm.lockfile.model.PnpmDependencyType;
 import com.blackduck.integration.detectable.detectables.rubygems.GemspecDependencyType;
 import com.blackduck.integration.detectable.detectables.yarn.YarnDependencyType;
@@ -638,14 +639,14 @@ public class DetectProperties {
 
     public static final NullablePathProperty DETECT_PIXI_PATH =
             NullablePathProperty.newBuilder("detect.pixi.path")
-                    .setInfo("Pixi Executable", DetectPropertyFromVersion.VERSION_12_3_0)
-                    .setHelp("The path to the pixi executable.", "Pixi 0.85.0 or later is required.")
+                    .setInfo("Pixi Executable", DetectPropertyFromVersion.VERSION_12_4_0)
+                    .setHelp("The path to the pixi executable.", "Pixi " + PixiCliDetectable.MINIMUM_PIXI_VERSION + " or later is required.")
                     .setGroups(DetectGroup.PIXI, DetectGroup.GLOBAL)
                     .build();
 
     public static final CaseSensitiveStringListProperty DETECT_PIXI_ENVIRONMENT =
             CaseSensitiveStringListProperty.newBuilder("detect.pixi.environment")
-                    .setInfo("Pixi Environments", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setInfo("Pixi Environments", DetectPropertyFromVersion.VERSION_12_4_0)
                     .setHelp(
                         "A comma-separated list of the Pixi environments to scan, for example default,test. If not set, all environments of the Pixi workspace are scanned.",
                         "Detect fails with the list of valid environment names when an environment does not exist. Can be combined with detect.pixi.platform."
@@ -655,7 +656,7 @@ public class DetectProperties {
 
     public static final CaseSensitiveStringListProperty DETECT_PIXI_PLATFORM =
             CaseSensitiveStringListProperty.newBuilder("detect.pixi.platform")
-                    .setInfo("Pixi Platforms", DetectPropertyFromVersion.VERSION_12_3_0)
+                    .setInfo("Pixi Platforms", DetectPropertyFromVersion.VERSION_12_4_0)
                     .setHelp(
                         "A comma-separated list of the Pixi target platforms to scan, for example linux-64,osx-arm64,win-64. If not set, all platforms of the selected environments are scanned.",
                         "An environment is scanned only for the listed platforms it targets, and environments that target none of them are skipped. Detect fails with the list of valid platforms when a platform does not exist."
