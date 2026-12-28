@@ -31,7 +31,8 @@ class PixiParserTest {
         + "{\"name\":\"pygments\",\"version\":\"2.2\",\"build\":null,\"kind\":\"pypi\",\"subdir\":null,\"url\":\"https://files.pythonhosted.org/p.whl\"},"
         + "{\"name\":\"charset_normalizer\",\"version\":\"3.4.0\",\"build\":null,\"kind\":\"pypi\",\"subdir\":null,\"url\":\"https://files.pythonhosted.org/c.whl\"},"
         + "{\"name\":\"tomli_w\",\"version\":\"1.2.0\",\"build\":null,\"kind\":\"pypi\",\"subdir\":null,\"url\":\"git+https://github.com/hukkin/tomli-w.git#abc\"},"
-        + "{\"name\":\"pp\",\"version\":null,\"build\":null,\"kind\":\"pypi\",\"subdir\":null,\"url\":\"./\"}"
+        + "{\"name\":\"pp\",\"version\":null,\"build\":null,\"kind\":\"pypi\",\"subdir\":null,\"url\":\"./\"},"
+        + "{\"name\":\"mylib\",\"version\":\"0.1.0\",\"build\":null,\"kind\":\"conda\",\"subdir\":null,\"url\":\"file:///src/mylib\"}"
         + "]";
 
     private DependencyGraph graphFor(String treeJson) {
@@ -97,6 +98,17 @@ class PixiParserTest {
                 + "{\"name\":\"zlib\",\"version\":\"1.3\",\"kind\":\"conda\",\"dependencies\":[]}]}]}]"
         );
         // Neither pp nor tomli_w is emitted; their conda child is promoted to a direct dependency.
+        assertEquals(1, graph.getRootDependencies().size());
+        assertEquals(anaconda("zlib", "1.3-h2_0-noarch"), graph.getRootDependencies().iterator().next().getExternalId());
+    }
+
+    @Test
+    void condaPackagesWithoutBuildOrSubdirAreSkippedAndChildrenReattached() {
+        DependencyGraph graph = graphFor(
+            "[{\"name\":\"mylib\",\"version\":\"0.1.0\",\"kind\":\"conda\",\"dependencies\":["
+                + "{\"name\":\"zlib\",\"version\":\"1.3\",\"kind\":\"conda\",\"dependencies\":[]}]}]"
+        );
+        // No mylib/0.1.0-null-null id; zlib becomes a direct dependency.
         assertEquals(1, graph.getRootDependencies().size());
         assertEquals(anaconda("zlib", "1.3-h2_0-noarch"), graph.getRootDependencies().iterator().next().getExternalId());
     }

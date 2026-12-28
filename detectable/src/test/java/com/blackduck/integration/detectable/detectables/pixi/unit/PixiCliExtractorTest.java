@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import com.blackduck.integration.bdio.model.externalid.ExternalIdFactory;
 import com.blackduck.integration.detectable.ExecutableTarget;
 import com.blackduck.integration.detectable.detectable.executable.DetectableExecutableRunner;
+import com.blackduck.integration.detectable.detectable.executable.ExecutableFailedException;
 import com.blackduck.integration.detectable.detectables.conda.parser.CondaDependencyCreator;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliExtractor;
 import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
@@ -27,6 +28,7 @@ import com.blackduck.integration.detectable.extraction.Extraction;
 import com.blackduck.integration.detectable.util.ExecutableOutputUtil;
 import com.blackduck.integration.detectable.util.ToolVersionLogger;
 import com.blackduck.integration.executable.Executable;
+import com.blackduck.integration.executable.ExecutableOutput;
 import com.google.gson.Gson;
 
 class PixiCliExtractorTest {
@@ -116,7 +118,9 @@ class PixiCliExtractorTest {
     @Test
     void failsWhenPixiCommandFails() throws Exception {
         DetectableExecutableRunner runner = mock(DetectableExecutableRunner.class);
-        when(runner.executeSuccessfully(any())).thenThrow(new IllegalStateException("lock file not up-to-date"));
+        // What the runner throws on a non-zero exit, e.g. a stale lock with --locked.
+        ExecutableFailedException failure = new ExecutableFailedException(mock(Executable.class), new ExecutableOutput(1, "", "lock file not up-to-date with the workspace"));
+        when(runner.executeSuccessfully(any())).thenThrow(failure);
 
         assertFalse(extractor(runner).extract(new File("."), ExecutableTarget.forCommand("pixi"), PixiCliOptions.scanEverything()).isSuccess());
     }
