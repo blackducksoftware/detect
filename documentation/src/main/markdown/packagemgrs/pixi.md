@@ -40,5 +40,5 @@ If an environment or platform does not exist in the workspace, the scan fails an
 
 ## Interaction with Other Detectors
 
-* When the Pixi CLI Detector applies to a directory, the Conda, PIP, Poetry, Setuptools, and UV detectors in the same directory yield to it.
+* When the Pixi CLI Detector applies to a directory, the Conda, PIP, Poetry, Setuptools, and UV detectors in the same directory yield to it. They yield even when the `pixi` executable is not available, in which case the Pixi CLI Detector fails. Install `pixi`, or set `--detect.excluded.detectors="Pixi CLI"` to run those detectors instead.
 * The `.pixi` directory, which holds environments installed by Pixi, is excluded by default from detector search.
