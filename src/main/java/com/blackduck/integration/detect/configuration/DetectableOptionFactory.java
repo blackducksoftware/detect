@@ -55,6 +55,7 @@ import com.blackduck.integration.detectable.detectables.pipenv.parse.PipfileLock
 import com.blackduck.integration.detectable.detectables.pipenv.tbuild.PipenvDetectableOptions;
 import com.blackduck.integration.detectable.detectables.pnpm.lockfile.PnpmLockOptions;
 import com.blackduck.integration.detectable.detectables.pnpm.lockfile.model.PnpmDependencyType;
+import com.blackduck.integration.detectable.detectables.pixi.cli.PixiCliOptions;
 import com.blackduck.integration.detectable.detectables.poetry.PoetryOptions;
 import com.blackduck.integration.detectable.detectables.projectinspector.ProjectInspectorOptions;
 import com.blackduck.integration.detectable.detectables.rubygems.GemspecDependencyType;
@@ -325,6 +326,13 @@ public class DetectableOptionFactory {
         List<String> includedDirectories = detectConfiguration.getValue(DetectProperties.DETECT_PNPM_INCLUDED_DIRECTORIES);
         
         return new PnpmLockOptions(dependencyTypeFilter, excludedDirectories, includedDirectories);
+    }
+
+    public PixiCliOptions createPixiCliOptions() {
+        return new PixiCliOptions(
+            detectConfiguration.getValue(DetectProperties.DETECT_PIXI_ENVIRONMENT),
+            detectConfiguration.getValue(DetectProperties.DETECT_PIXI_PLATFORM)
+        );
     }
 
     public PoetryOptions createPoetryOptions() {

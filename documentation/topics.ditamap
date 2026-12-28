@@ -134,6 +134,7 @@
 		<topicref href="packagemgrs/npm.md" format="markdown"/>
 		<topicref href="packagemgrs/nuget.md" format="markdown"/>
 		<topicref href="packagemgrs/opam.md" format="markdown"/>
+		<topicref href="packagemgrs/pixi.md" format="markdown"/>
 		<topicref href="packagemgrs/pnpm.md" format="markdown"/>
 		<topicref href="packagemgrs/python.md" format="markdown"/>
 		<topicref href="packagemgrs/rush.md" format="markdown"/>
@@ -185,6 +186,7 @@
 			<topicref href="properties/detectors/opam.md" format="markdown"/>
 			<topicref href="properties/detectors/packagist.md" format="markdown"/>
 			<topicref href="properties/detectors/pear.md" format="markdown"/>
+			<topicref href="properties/detectors/pixi.md" format="markdown"/>
 			<topicref href="properties/detectors/pip.md" format="markdown"/>
 			<topicref href="properties/detectors/pnpm.md" format="markdown"/>
 			<topicref href="properties/detectors/poetry.md" format="markdown"/>

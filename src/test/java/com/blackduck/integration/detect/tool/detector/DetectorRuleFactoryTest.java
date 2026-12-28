@@ -15,9 +15,11 @@ import org.w3c.dom.NodeList;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -166,5 +168,30 @@ class DetectorRuleFactoryTest {
         }
 
         return detectorNames;
+    }
+
+    @Test
+    void pythonAndCondaDetectorsYieldToPixi() {
+        DetectorRuleSet detectorRuleSet = new DetectorRuleFactory().createRules(Mockito.mock(DetectDetectableFactory.class));
+
+        Set<DetectorType> yieldingToPixi = new HashSet<>();
+        for (DetectorRule rule : detectorRuleSet.getDetectorRules()) {
+            boolean everyEntryPointYields = !rule.getEntryPoints().isEmpty() && rule.getEntryPoints().stream()
+                .allMatch(entryPoint -> entryPoint.getSearchRule().getYieldsTo().contains(DetectorType.PIXI));
+            if (everyEntryPointYields) {
+                yieldingToPixi.add(rule.getDetectorType());
+            }
+        }
+
+        Set<DetectorType> expected = new HashSet<>(Arrays.asList(
+            DetectorType.CONDA, DetectorType.SETUPTOOLS, DetectorType.PIP, DetectorType.POETRY, DetectorType.UV
+        ));
+        assertEquals(expected, yieldingToPixi);
+
+        // A detector only yields to detectors evaluated before it in the same directory, so PIXI must come first.
+        List<DetectorType> order = detectorRuleSet.getDetectorRules().stream().map(DetectorRule::getDetectorType).collect(Collectors.toList());
+        for (DetectorType yielding : expected) {
+            assertTrue(order.indexOf(DetectorType.PIXI) < order.indexOf(yielding), "PIXI must be registered before " + yielding);
+        }
     }
 }

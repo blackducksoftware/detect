@@ -68,6 +68,7 @@ public class DetectorResultStatusCodeLookup {
         map.put(SetupToolsNoDependenciesDetectableResult.class, DetectorStatusCode.SETUP_TOOLS_NO_DEPENDENCIES);
         map.put(CargoExecutableVersionMismatchResult.class, DetectorStatusCode.ATTEMPTED);
         map.put(UVLockfileNotFoundDetectableResult.class, DetectorStatusCode.UV_LOCKFILE_NOT_FOUND);
+        map.put(PixiExecutableVersionMismatchResult.class, DetectorStatusCode.EXECUTABLE_VERSION_MISMATCH);
 
         return map;
     }

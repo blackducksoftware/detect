@@ -829,6 +829,27 @@
 						</row>
 						<row>
 							<entry>
+								<b>PIXI</b>
+							</entry>
+							<entry> </entry>
+							<entry> </entry>
+							<entry> </entry>
+							<entry> </entry>
+							<entry> </entry>
+						</row>
+						<row>
+							<entry> </entry>
+							<entry>Pixi CLI</entry>
+							<entry>Python</entry>
+							<entry>Anaconda, PyPI</entry>
+							<entry>
+								<p>Files: pixi.toml, or pyproject.toml containing a [tool.pixi.workspace] (or legacy [tool.pixi.project]) section, and pixi.lock</p>
+								<p>Executable: pixi 0.85.0 or later</p>
+							</entry>
+							<entry>HIGH</entry>
+						</row>
+						<row>
+							<entry>
 								<b>PNPM</b>
 							</entry>
 							<entry> </entry>

@@ -18,6 +18,12 @@
 * **Deprecation of support for Java versions earlier than 17** - Support for Java versions earlier than 17 has been deprecated in [detect_product_short] 12.0.0 and will be removed in 13.0.0 to align with EU Cyber Resilience Act (CRA) requirements and compliance timelines.
 * **Deprecation of Docker Inspector** - Docker Inspector has been deprecated and will be removed in 13.0.0 release.
 
+## Version 12.4.0
+
+### New features
+
+* Added the Pixi CLI Detector, which extracts direct and transitive Conda and PyPI dependencies from `pixi.lock` using the `pixi list` and `pixi tree` commands. The detector runs when `pixi.lock` and either `pixi.toml` or a `pyproject.toml` with a `[tool.pixi.workspace]` section are present in the project, and requires `pixi` 0.85.0 or later. For more information, see [Pixi support](packagemgrs/pixi.md). When the Pixi CLI Detector applies, the Pip, Setuptools, Conda, Poetry and UV detectors do not run in the same directory, even if `pixi` is not installed.
+
 ## Version 12.3.0
 
 ### New features
