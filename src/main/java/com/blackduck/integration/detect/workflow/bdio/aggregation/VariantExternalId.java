@@ -13,8 +13,6 @@ import com.blackduck.integration.bdio.model.externalid.ExternalId;
  * Lets the aggregate graph keep one node per project when the same component has different children in each.
  */
 public class VariantExternalId extends ExternalId {
-    private static final String VARIANT_ID_PIECE_PREFIX = "variant-";
-
     private final ExternalId original;
     private final String variantTag;
 
@@ -24,21 +22,13 @@ public class VariantExternalId extends ExternalId {
         this.variantTag = variantTag;
     }
 
-    public ExternalId getOriginal() {
-        return original;
-    }
-
-    public String getVariantTag() {
-        return variantTag;
-    }
-
     @Override
     public BdioId createBdioId() {
-        List<String> bdioIdPieces = new ArrayList<>();
-        bdioIdPieces.add(original.getForge().toString());
-        bdioIdPieces.addAll(Arrays.asList(original.getExternalIdPieces()));
-        bdioIdPieces.add(VARIANT_ID_PIECE_PREFIX + variantTag);
-        return BdioId.createFromPieces(bdioIdPieces);
+        List<String> pieces = new ArrayList<>();
+        pieces.add(original.getForge().toString());
+        pieces.addAll(Arrays.asList(original.getExternalIdPieces()));
+        pieces.add("variant-" + variantTag);
+        return BdioId.createFromPieces(pieces);
     }
 
     @Override
@@ -93,14 +83,7 @@ public class VariantExternalId extends ExternalId {
 
     @Override
     public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        if (!(obj instanceof VariantExternalId)) {
-            return false;
-        }
-        VariantExternalId that = (VariantExternalId) obj;
-        return Objects.equals(original, that.original) && Objects.equals(variantTag, that.variantTag);
+        return obj instanceof VariantExternalId && original.equals(((VariantExternalId) obj).original) && variantTag.equals(((VariantExternalId) obj).variantTag);
     }
 
     @Override

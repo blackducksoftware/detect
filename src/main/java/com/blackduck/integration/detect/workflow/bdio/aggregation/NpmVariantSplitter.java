@@ -5,15 +5,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 import com.blackduck.integration.bdio.graph.BasicDependencyGraph;
 import com.blackduck.integration.bdio.graph.DependencyGraph;
@@ -38,31 +37,30 @@ final class NpmVariantSplitter {
             graphs.add(codeLocation.getDependencyGraph());
         }
 
-        // A conflict needs two npm-only code locations.
-        List<Map<ExternalId, String>> signaturesPerCodeLocation = new ArrayList<>();
-        int npmOnlyCount = 0;
-        for (DependencyGraph graph : graphs) {
-            boolean npmOnly = isNpmOnly(graph);
-            signaturesPerCodeLocation.add(npmOnly ? Collections.emptyMap() : null);
-            if (npmOnly) {
-                npmOnlyCount++;
+        // A conflict needs two npm-only code locations. The direct dependencies are a cheap first check, so most scans never walk a whole graph.
+        List<Integer> npmLocations = new ArrayList<>();
+        for (int i = 0; i < graphs.size(); i++) {
+            if (directDependenciesAreNpm(graphs.get(i))) {
+                npmLocations.add(i);
             }
         }
-        if (npmOnlyCount < 2) {
+        if (npmLocations.size() < 2) {
+            return graphs;
+        }
+        npmLocations.removeIf(i -> !isNpmOnly(graphs.get(i)));
+        if (npmLocations.size() < 2) {
             return graphs;
         }
 
-        // A null entry marks a code location that does not take part.
-        for (int i = 0; i < graphs.size(); i++) {
-            if (signaturesPerCodeLocation.get(i) != null) {
-                signaturesPerCodeLocation.set(i, computeSubtreeSignatures(graphs.get(i)));
-            }
+        Map<Integer, Map<ExternalId, String>> signaturesByLocation = new HashMap<>();
+        for (int i : npmLocations) {
+            signaturesByLocation.put(i, computeSubtreeSignatures(graphs.get(i)));
         }
-        Map<ExternalId, String> plainSignatures = findConflictingComponents(signaturesPerCodeLocation);
+        Map<ExternalId, String> plainSignatures = findConflictingComponents(signaturesByLocation.values());
 
-        for (int i = 0; i < graphs.size(); i++) {
-            Map<ExternalId, String> signatures = signaturesPerCodeLocation.get(i);
-            if (signatures != null && !Collections.disjoint(signatures.keySet(), plainSignatures.keySet())) {
+        for (int i : npmLocations) {
+            Map<ExternalId, String> signatures = signaturesByLocation.get(i);
+            if (!Collections.disjoint(signatures.keySet(), plainSignatures.keySet())) {
                 graphs.set(i, withVariants(graphs.get(i), signatures, plainSignatures));
             }
         }
@@ -70,132 +68,136 @@ final class NpmVariantSplitter {
     }
 
     // Components whose subtree differs between code locations, mapped to the signature that keeps the plain id.
-    private static Map<ExternalId, String> findConflictingComponents(List<Map<ExternalId, String>> signaturesPerCodeLocation) {
-        Map<ExternalId, Set<String>> signaturesByComponent = new HashMap<>();
+    private static Map<ExternalId, String> findConflictingComponents(Collection<Map<ExternalId, String>> signaturesPerCodeLocation) {
+        Map<ExternalId, String> smallest = new HashMap<>();
+        Set<ExternalId> conflicting = new HashSet<>();
         for (Map<ExternalId, String> signatures : signaturesPerCodeLocation) {
-            if (signatures == null) {
-                continue;
-            }
             for (Map.Entry<ExternalId, String> entry : signatures.entrySet()) {
-                signaturesByComponent.computeIfAbsent(entry.getKey(), key -> new TreeSet<>()).add(entry.getValue());
+                String previous = smallest.get(entry.getKey());
+                if (previous == null) {
+                    smallest.put(entry.getKey(), entry.getValue());
+                } else if (!previous.equals(entry.getValue())) {
+                    conflicting.add(entry.getKey());
+                    if (entry.getValue().compareTo(previous) < 0) {
+                        smallest.put(entry.getKey(), entry.getValue());
+                    }
+                }
             }
         }
 
-        Map<ExternalId, String> plainSignatures = new HashMap<>();
-        for (Map.Entry<ExternalId, Set<String>> entry : signaturesByComponent.entrySet()) {
-            if (entry.getValue().size() > 1) {
-                // TreeSet: deterministic choice, independent of code location order
-                plainSignatures.put(entry.getKey(), entry.getValue().iterator().next());
-            }
-        }
-        return plainSignatures;
+        // The smallest signature keeps the plain id, so the choice does not depend on code location order.
+        smallest.keySet().retainAll(conflicting);
+        return smallest;
+    }
+
+    private static boolean isNonNpmComponent(Dependency dependency) {
+        return !(dependency instanceof ProjectDependency) && !Forge.NPMJS.equals(dependency.getExternalId().getForge());
+    }
+
+    // False as soon as a direct dependency is a component of another forge (sub-projects are ignored).
+    private static boolean directDependenciesAreNpm(DependencyGraph graph) {
+        return graph.getDirectDependencies().stream().noneMatch(NpmVariantSplitter::isNonNpmComponent);
     }
 
     // True when every component is npm (sub-projects are ignored).
     private static boolean isNpmOnly(DependencyGraph graph) {
-        boolean foundComponent = false;
         Set<ExternalId> seen = new HashSet<>();
         Deque<Dependency> toVisit = new ArrayDeque<>(graph.getDirectDependencies());
         while (!toVisit.isEmpty()) {
-            Dependency dependency = toVisit.pop();
+            Dependency dependency = toVisit.poll();
             if (!seen.add(dependency.getExternalId())) {
                 continue;
             }
-            if (!(dependency instanceof ProjectDependency)) {
-                if (!Forge.NPMJS.equals(dependency.getExternalId().getForge())) {
-                    return false;
-                }
-                foundComponent = true;
+            if (isNonNpmComponent(dependency)) {
+                return false;
             }
             toVisit.addAll(graph.getChildrenForParent(dependency));
         }
-        return foundComponent;
+        return true;
     }
 
     // A signature identifies a component together with everything below it.
     private static Map<ExternalId, String> computeSubtreeSignatures(DependencyGraph graph) {
         Map<ExternalId, String> signatures = new HashMap<>();
+        MessageDigest digest = newDigest();
         for (Dependency direct : graph.getDirectDependencies()) {
-            computeSubtreeSignature(graph, direct, signatures);
+            computeSubtreeSignature(graph, direct, signatures, digest);
         }
         return signatures;
     }
 
     // Iterative, so a deep chain cannot overflow the stack.
-    private static void computeSubtreeSignature(DependencyGraph graph, Dependency root, Map<ExternalId, String> signatures) {
+    private static void computeSubtreeSignature(DependencyGraph graph, Dependency root, Map<ExternalId, String> signatures, MessageDigest digest) {
         if (signatures.containsKey(root.getExternalId())) {
             return;
         }
 
-        Deque<SignatureFrame> stack = new ArrayDeque<>();
+        Deque<SubtreeVisit> stack = new ArrayDeque<>();
         Set<ExternalId> inProgress = new HashSet<>();
-        stack.push(new SignatureFrame(root, graph.getChildrenForParent(root).iterator()));
+        stack.push(new SubtreeVisit(graph, root));
         inProgress.add(root.getExternalId());
 
         while (!stack.isEmpty()) {
-            SignatureFrame frame = stack.peek();
-            if (frame.children.hasNext()) {
-                Dependency child = frame.children.next();
-                ExternalId childId = child.getExternalId();
-                String childSignature = signatures.get(childId);
-                if (childSignature == null) {
-                    if (inProgress.contains(childId)) {
-                        childSignature = "cycle"; // a dependency cycle: stop descending
-                    } else {
-                        inProgress.add(childId);
-                        stack.push(new SignatureFrame(child, graph.getChildrenForParent(child).iterator()));
-                        continue;
-                    }
-                }
-                frame.childSignatures.add(childSignature);
-            } else {
+            SubtreeVisit visit = stack.peek();
+            if (!visit.hasRemainingChildren()) {
                 stack.pop();
-                ExternalId externalId = frame.dependency.getExternalId();
-                inProgress.remove(externalId);
-                Collections.sort(frame.childSignatures);
-                String signature = hash(externalId.createBdioId() + "|" + String.join(",", frame.childSignatures));
-                if (!(frame.dependency instanceof ProjectDependency)) {
-                    signatures.put(externalId, signature);
+                inProgress.remove(visit.getDependency().getExternalId());
+                String signature = hash(digest, visit.getDependency().getExternalId().createBdioId() + "|" + visit.sortedChildSignatures());
+                if (!(visit.getDependency() instanceof ProjectDependency)) {
+                    signatures.put(visit.getDependency().getExternalId(), signature);
                 }
                 if (!stack.isEmpty()) {
-                    stack.peek().childSignatures.add(signature);
+                    stack.peek().addChildSignature(signature);
                 }
+                continue;
+            }
+
+            Dependency child = visit.nextChild();
+            String childSignature = knownSignature(child.getExternalId(), signatures, inProgress);
+            if (childSignature != null) {
+                visit.addChildSignature(childSignature);
+            } else {
+                inProgress.add(child.getExternalId());
+                stack.push(new SubtreeVisit(graph, child));
             }
         }
     }
 
-    private static class SignatureFrame {
-        private final Dependency dependency;
-        private final Iterator<Dependency> children;
-        private final List<String> childSignatures = new ArrayList<>();
-
-        private SignatureFrame(Dependency dependency, Iterator<Dependency> children) {
-            this.dependency = dependency;
-            this.children = children;
+    // The signature if it is already computed, "cycle" if the component is being computed higher up, null if it still has to be visited.
+    private static String knownSignature(ExternalId id, Map<ExternalId, String> signatures, Set<ExternalId> inProgress) {
+        String signature = signatures.get(id);
+        if (signature == null && inProgress.contains(id)) {
+            return "cycle";
         }
+        return signature;
     }
 
-    private static String hash(String value) {
+    private static MessageDigest newDigest() {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-1").digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (int i = 0; i < 6; i++) {
-                hex.append(String.format("%02x", digest[i]));
-            }
-            return hex.toString();
+            return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 is not available", e);
+            throw new IllegalStateException("SHA-256 is not available", e);
         }
+    }
+
+    // First 6 bytes of the SHA-256 as 12 hex characters.
+    private static String hash(MessageDigest digest, String value) {
+        byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(12);
+        for (int i = 0; i < 6; i++) {
+            hex.append(Character.forDigit((bytes[i] >> 4) & 0xf, 16)).append(Character.forDigit(bytes[i] & 0xf, 16));
+        }
+        return hex.toString();
     }
 
     // Copy of the graph with the conflicting components replaced by variant nodes.
     private static DependencyGraph withVariants(DependencyGraph source, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures) {
         DependencyGraph mapped = new BasicDependencyGraph();
-        Set<Dependency> seen = new HashSet<>();
+        Set<ExternalId> seen = new HashSet<>();
         Deque<Dependency> toVisit = new ArrayDeque<>();
         for (Dependency direct : source.getDirectDependencies()) {
             mapped.addDirectDependency(toVariantIfNeeded(direct, signatures, plainSignatures));
-            if (seen.add(direct)) {
+            if (seen.add(direct.getExternalId())) {
                 toVisit.push(direct);
             }
         }
@@ -204,7 +206,7 @@ final class NpmVariantSplitter {
             Dependency mappedParent = toVariantIfNeeded(parent, signatures, plainSignatures);
             for (Dependency child : source.getChildrenForParent(parent)) {
                 mapped.addChildWithParent(toVariantIfNeeded(child, signatures, plainSignatures), mappedParent);
-                if (seen.add(child)) {
+                if (seen.add(child.getExternalId())) {
                     toVisit.push(child);
                 }
             }
@@ -214,8 +216,11 @@ final class NpmVariantSplitter {
 
     private static Dependency toVariantIfNeeded(Dependency dependency, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures) {
         String plainSignature = plainSignatures.get(dependency.getExternalId());
+        if (plainSignature == null) {
+            return dependency;
+        }
         String signature = signatures.get(dependency.getExternalId());
-        if (plainSignature == null || signature == null || plainSignature.equals(signature)) {
+        if (signature == null || plainSignature.equals(signature)) {
             return dependency;
         }
         return new Dependency(dependency.getName(), dependency.getVersion(), new VariantExternalId(dependency.getExternalId(), signature), dependency.getScope());

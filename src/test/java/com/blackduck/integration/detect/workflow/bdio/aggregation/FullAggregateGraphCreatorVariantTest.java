@@ -2,6 +2,7 @@ package com.blackduck.integration.detect.workflow.bdio.aggregation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -103,6 +104,19 @@ class FullAggregateGraphCreatorVariantTest {
         assertEquals(1, expressNodes.size());
         assertEquals("http:npmjs/express/5.2.1", expressNodes.get(0).getExternalId().createBdioId().toString());
         assertEquals(2, aggregate.getChildrenForParent(expressNodes.get(0)).size());
+    }
+
+    @Test
+    void graphsAreReturnedUntouchedWhenFewerThanTwoLocationsLookLikeNpm() {
+        DetectCodeLocation npmOnly = codeLocation("a", "express", "5.2.1", "body-parser", "2.2.1");
+        DetectCodeLocation other = otherForgeCodeLocation("b", "2.2.2");
+
+        List<DependencyGraph> single = NpmVariantSplitter.graphsWithVariants(Arrays.asList(npmOnly));
+        List<DependencyGraph> oneNpmAmongOthers = NpmVariantSplitter.graphsWithVariants(Arrays.asList(npmOnly, other));
+
+        assertSame(npmOnly.getDependencyGraph(), single.get(0));
+        assertSame(npmOnly.getDependencyGraph(), oneNpmAmongOthers.get(0));
+        assertSame(other.getDependencyGraph(), oneNpmAmongOthers.get(1));
     }
 
     @Test
