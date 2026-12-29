@@ -74,7 +74,8 @@ public class DetectorApplicabilityScanner {
         Map<DetectorType, ApplicableHit> hitsByType
     ) {
         File directory = findResult.getDirectory();
-        DetectableEnvironment environment = new DetectableEnvironment(directory);
+        // Discovery supplies the same depth as a full scan so both modes agree on which visit is the root.
+        DetectableEnvironment environment = new DetectableEnvironment(directory, findResult.getDepthFromRoot());
         Set<DetectorType> appliedSoFar = new HashSet<>();
 
         for (DetectorRule rule : ruleSet.getDetectorRules()) {
@@ -184,4 +185,3 @@ public class DetectorApplicabilityScanner {
         }
     }
 }
-

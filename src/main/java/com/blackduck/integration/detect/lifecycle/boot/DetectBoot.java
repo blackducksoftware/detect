@@ -3,6 +3,7 @@ package com.blackduck.integration.detect.lifecycle.boot;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -44,6 +45,7 @@ import com.blackduck.integration.detect.configuration.help.print.HelpPrinter;
 import com.blackduck.integration.detect.configuration.help.yaml.HelpYamlWriter;
 import com.blackduck.integration.detect.configuration.validation.DeprecationResult;
 import com.blackduck.integration.detect.configuration.validation.DetectConfigurationBootManager;
+import com.blackduck.integration.detect.configuration.validation.NugetSolutionFilterValidator;
 import com.blackduck.integration.detect.interactive.InteractiveManager;
 import com.blackduck.integration.detect.lifecycle.autonomous.AutonomousManager;
 import com.blackduck.integration.detect.lifecycle.boot.decision.BlackDuckDecision;
@@ -184,6 +186,19 @@ public class DetectBoot {
         if(autonomousScanEnabled) {
             scanSettingsProperties = autonomousManager.getAllScanSettingsProperties();
             propertyConfiguration.setScanSettingsProperties(scanSettingsProperties);
+        }
+
+        // Validate after loading any saved settings so the filter path and module lists match what the scan will use.
+        Path solutionFilterPath = detectConfiguration.getPathOrNull(DetectProperties.DETECT_NUGET_SOLUTION_FILTER_PATH);
+        if (solutionFilterPath != null) {
+            Optional<DetectUserFriendlyException> nugetSolutionFilterError = new NugetSolutionFilterValidator().validate(
+                solutionFilterPath,
+                detectConfiguration.getValue(DetectProperties.DETECT_NUGET_INCLUDED_MODULES),
+                detectConfiguration.getValue(DetectProperties.DETECT_NUGET_EXCLUDED_MODULES)
+            );
+            if (nugetSolutionFilterError.isPresent()) {
+                return Optional.of(DetectBootResult.exception(nugetSolutionFilterError.get(), propertyConfiguration));
+            }
         }
 
         InstalledToolLocator installedToolLocator = new InstalledToolLocator(directoryManager.getPermanentDirectory().toPath(), gson);

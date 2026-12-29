@@ -52,7 +52,8 @@ public class DirectoryEvaluator {
         logger.debug("Determining applicable detectors on the directory: {}", findResult.getDirectory());
 
         File directory = findResult.getDirectory();
-        DetectableEnvironment detectableEnvironment = new DetectableEnvironment(directory);
+        // The visit depth lets a detectable apply only at the root without limiting the search for other detectors.
+        DetectableEnvironment detectableEnvironment = new DetectableEnvironment(directory, findResult.getDepthFromRoot());
         Set<DetectorType> appliedSoFar = new HashSet<>();
         Set<DetectableDefinition> extractedSoFar = new HashSet<>();
         List<DetectorRuleEvaluation> evaluations = new LinkedList<>();
@@ -111,4 +112,3 @@ public class DirectoryEvaluator {
         logger.debug("Detector results (\"true\" = succeeded): {}", detectableResultMsgs);
     }
 }
-
