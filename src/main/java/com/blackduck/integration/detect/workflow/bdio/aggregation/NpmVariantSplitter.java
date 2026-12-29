@@ -24,24 +24,21 @@ import com.blackduck.integration.bdio.model.externalid.ExternalId;
 import com.blackduck.integration.detect.workflow.codelocation.DetectCodeLocation;
 
 /**
- * The aggregate graph merges nodes with the same ExternalId, so an npm component whose dependencies differ between code locations ends up with the dependencies
- * of all of them. This gives each code location its own copy of such a component (a {@link VariantExternalId}: same component, separate node).
- * Only code locations made up entirely of npm components take part; any other graph is returned untouched.
+ * Keeps an npm component's dependencies separate per code location when they differ, instead of merging them into one node.
+ * Only code locations made up entirely of npm components take part.
  */
 final class NpmVariantSplitter {
     private NpmVariantSplitter() {
     }
 
-    /**
-     * @return one graph per code location, in the same order. A code location that needs no change gets its own graph back.
-     */
+    // One graph per code location, in the same order. Unchanged graphs are returned as they are.
     static List<DependencyGraph> graphsWithVariants(List<DetectCodeLocation> codeLocations) {
         List<DependencyGraph> graphs = new ArrayList<>();
         for (DetectCodeLocation codeLocation : codeLocations) {
             graphs.add(codeLocation.getDependencyGraph());
         }
 
-        // A conflict needs the same component in two code locations, so there is nothing to do with fewer than two npm-only ones.
+        // A conflict needs two npm-only code locations.
         List<Map<ExternalId, String>> signaturesPerCodeLocation = new ArrayList<>();
         int npmOnlyCount = 0;
         for (DependencyGraph graph : graphs) {
@@ -55,7 +52,7 @@ final class NpmVariantSplitter {
             return graphs;
         }
 
-        // A null entry in this list marks a code location that does not take part.
+        // A null entry marks a code location that does not take part.
         for (int i = 0; i < graphs.size(); i++) {
             if (signaturesPerCodeLocation.get(i) != null) {
                 signaturesPerCodeLocation.set(i, computeSubtreeSignatures(graphs.get(i)));
@@ -72,10 +69,7 @@ final class NpmVariantSplitter {
         return graphs;
     }
 
-    /**
-     * @return for every component whose subtree is not identical in all the code locations it appears in, the signature of the subtree that keeps the plain
-     * ExternalId. Every other subtree of that component becomes a variant. Empty when there are no such components.
-     */
+    // Components whose subtree differs between code locations, mapped to the signature that keeps the plain id.
     private static Map<ExternalId, String> findConflictingComponents(List<Map<ExternalId, String>> signaturesPerCodeLocation) {
         Map<ExternalId, Set<String>> signaturesByComponent = new HashMap<>();
         for (Map<ExternalId, String> signatures : signaturesPerCodeLocation) {
@@ -97,7 +91,7 @@ final class NpmVariantSplitter {
         return plainSignatures;
     }
 
-    // True when the graph has components and all of them are npm components. Sub-projects are not components and are not checked.
+    // True when every component is npm (sub-projects are ignored).
     private static boolean isNpmOnly(DependencyGraph graph) {
         boolean foundComponent = false;
         Set<ExternalId> seen = new HashSet<>();
@@ -118,8 +112,7 @@ final class NpmVariantSplitter {
         return foundComponent;
     }
 
-    // A signature identifies a component together with everything below it. Two nodes with the same ExternalId and the same signature are interchangeable.
-    // Sub-projects are left out: they are not components and BDIO needs them to be unique by ExternalId.
+    // A signature identifies a component together with everything below it.
     private static Map<ExternalId, String> computeSubtreeSignatures(DependencyGraph graph) {
         Map<ExternalId, String> signatures = new HashMap<>();
         for (Dependency direct : graph.getDirectDependencies()) {
@@ -128,7 +121,7 @@ final class NpmVariantSplitter {
         return signatures;
     }
 
-    // Post-order walk with an explicit stack: a deep dependency chain must not be able to overflow the call stack.
+    // Iterative, so a deep chain cannot overflow the stack.
     private static void computeSubtreeSignature(DependencyGraph graph, Dependency root, Map<ExternalId, String> signatures) {
         if (signatures.containsKey(root.getExternalId())) {
             return;
@@ -195,8 +188,7 @@ final class NpmVariantSplitter {
         }
     }
 
-    // A copy of the code location's graph in which every component listed in plainSignatures is replaced with a variant node when this code location's
-    // subtree for it is not the plain one.
+    // Copy of the graph with the conflicting components replaced by variant nodes.
     private static DependencyGraph withVariants(DependencyGraph source, Map<ExternalId, String> signatures, Map<ExternalId, String> plainSignatures) {
         DependencyGraph mapped = new BasicDependencyGraph();
         Set<Dependency> seen = new HashSet<>();

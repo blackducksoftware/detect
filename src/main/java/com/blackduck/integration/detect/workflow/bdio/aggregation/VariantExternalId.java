@@ -9,12 +9,8 @@ import com.blackduck.integration.bdio.model.BdioId;
 import com.blackduck.integration.bdio.model.externalid.ExternalId;
 
 /**
- * An ExternalId that still describes exactly the same component as the ExternalId it wraps (same forge, same externalIdentifier, name, version, ...),
- * but is a different node in a dependency graph and gets a different BDIO node id.
- * <p>
- * This lets the aggregate graph hold two nodes for the same component (for example express 5.2.1) when different projects resolve
- * different children for it, so that each project's dependency paths stay separate. The Hub still sees the same component because the
- * component identifier written to the BDIO is unchanged; only the BDIO "@id" differs.
+ * Same component as the ExternalId it wraps, but a separate node with its own BDIO @id.
+ * Lets the aggregate graph keep one node per project when the same component has different children in each.
  */
 public class VariantExternalId extends ExternalId {
     private static final String VARIANT_ID_PIECE_PREFIX = "variant-";
